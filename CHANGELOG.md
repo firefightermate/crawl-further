@@ -19,8 +19,10 @@ chaos is on again. Rot Gardens stays out (`ROT_GARDENS`).
   `art/out_biomes` are only built with `ROT_GARDENS=1` (build.sh and package.sh). Without it `Biomes.Enabled` is
   false.
 - `ChaosBalance` head start. When a new chaos game loads its first floor (`SystemMain.LoadLevel("SceneGame")`
-  prefix, `SystemGame` not started and on level 0), every active player is levelled to `HeadStartLevel` (3) with
-  `OnCollectXP` and given `HeadStartGoldPerLevel` x level (40 x 3) gold. Their level-ups pay no wrath to the others
+  prefix, `SystemGame` not started and on level 0), every active player is levelled to `HeadStartLevel` (4) with
+  `OnCollectXP` and given `HeadStartGoldPerLevel` x level (40 x 4) gold. `NoLoweredStats` raises any hero stat a
+  god or origin set below `Constants.m_heroStats[].m_starting` back to it (also on Continue in chaos), then
+  `HeadStartStatBonus` (1) goes onto Vitality, Strength and Agility. Their level-ups pay no wrath to the others
   (`OnOtherPlayerLeveledUp` skipped) and skip the chaos XP and gold scaling. `OnLevelStart` then clears the
   floor's stats, so the evolve screen shows the levels as already had.
 - The players then go to `SceneMenuEvolve` instead of the floor, with `MenuEvolve.m_debugSkipResults` set (the

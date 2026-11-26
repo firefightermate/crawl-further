@@ -27,10 +27,14 @@ namespace CrawlFurther.Game
         /// <summary>
         /// The hero level every player starts a chaos game at. In a normal game a player's monsters reach tier 2 once
         /// the others have levelled enough to pay the evolution's wrath: about two levels each (with four players,
-        /// five level-ups between the other three at the game's wrath per level; with two, the other's two).
-        /// Level 3 also brings the game's first Vitality upgrade.
+        /// five level-ups between the other three at the game's wrath per level; with two, the other's two). The owner
+        /// asked for one more (2026-11-26): level 4, which also brings the game's two Vitality level-ups (levels 2
+        /// and 4).
         /// </summary>
-        public static int HeadStartLevel = 3;
+        public static int HeadStartLevel = 4;
+        /// <summary>On top of the levels, every hero stat that levels don't raise gets this many points (Strength and
+        /// Agility) and Vitality one more: a hero partway into a normal game has usually found a stat item or two.</summary>
+        public static int HeadStartStatBonus = 1;
         /// <summary>Starting gold per hero level: the figure the game itself uses to stage a game in progress (its
         /// attract mode gives each player 40 gold a level).</summary>
         public static float HeadStartGoldPerLevel = 40f;
@@ -107,6 +111,13 @@ namespace CrawlFurther.Game
                     var gd = pd.GameData;
                     int guard = 0;
                     while (gd.Level < HeadStartLevel && guard++ < 50) gd.OnCollectXP(Mathf.Max(gd.XPRequired - gd.XP, 0.01f));
+                    NoLoweredStats(gd);
+                    if (HeadStartStatBonus > 0)
+                    {
+                        gd.IncrementHeroStat(eHeroStatTypes.Vitality, HeadStartStatBonus);
+                        gd.IncrementHeroStat(eHeroStatTypes.Strength, HeadStartStatBonus);
+                        gd.IncrementHeroStat(eHeroStatTypes.Dexterity, HeadStartStatBonus);
+                    }
                     float gold = HeadStartGoldPerLevel * HeadStartLevel - gd.Gold;
                     if (gold > 0f) gd.OnGoldCollected(gold);
                     gd.OnLevelStart();   // the evolve screen shows the levels as already had, not as this floor's
@@ -124,7 +135,35 @@ namespace CrawlFurther.Game
                 }
             }
             finally { s_applying = false; }
-            FurtherCore.Log.LogInfo("Chaos: head start, every hero at level " + HeadStartLevel + " with " + (HeadStartGoldPerLevel * HeadStartLevel) + " gold");
+            FurtherCore.Log.LogInfo("Chaos: head start, every hero at level " + HeadStartLevel + " with " + (HeadStartGoldPerLevel * HeadStartLevel)
+                                    + " gold, no stat below the game's starting value, +" + HeadStartStatBonus + " Vitality, Strength and Agility");
+        }
+
+        /// <summary>
+        /// A chaos hero starts with no stat lowered: any hero stat (Vitality, Strength, Agility, Wisdom, Luck) that a god
+        /// or an origin set below the game's starting value is raised to it. Raises and the rest of what the god or
+        /// origin gives are kept. Run at the head start, and when a game turns into a chaos game on Continue in chaos.
+        /// </summary>
+        public static void NoLoweredStats(PlayerGameData gd)
+        {
+            if (gd == null || !Singleton<Constants>.HasInstance()) return;
+            var stats = Singleton<Constants>.Get.m_heroStats;
+            for (int t = 0; t < (int)eHeroStatTypes.Count && t < stats.Length; t++)
+            {
+                var data = stats[t];
+                int cur = Mathf.FloorToInt(gd.StatsGame.GetStat(data.m_playerStat));
+                if (cur < data.m_starting) gd.IncrementHeroStat((eHeroStatTypes)t, data.m_starting - cur);
+            }
+        }
+
+        /// <summary>Every active player's hero stats, raised to the starting values (see <see cref="NoLoweredStats"/>).</summary>
+        public static void NoLoweredStatsAll()
+        {
+            for (int i = 0; i < SystemPlayers.GetMaxPlayers(); i++)
+            {
+                var pd = SystemPlayers.GetPlayer(i);
+                if (pd != null && pd.IsActive && pd.GameData != null) NoLoweredStats(pd.GameData);
+            }
         }
 
         /// <summary>Evolve, at random, every starting monster still on its first tier.</summary>
@@ -171,6 +210,11 @@ namespace CrawlFurther.Game
             if (AccessTools.Field(typeof(MenuEvolve), "m_debugSkipResults") == null) bad("chaos head start: MenuEvolve.m_debugSkipResults missing");
             if (AccessTools.Method(typeof(PlayerGameData), "OnOtherPlayerLeveledUp") == null) bad("chaos head start: PlayerGameData.OnOtherPlayerLeveledUp missing");
             if (AccessTools.Method(typeof(Player), "GetEvolveCost") == null) bad("chaos head start: Player.GetEvolveCost missing");
+            if (Singleton<Constants>.HasInstance())
+            {
+                var stats = Singleton<Constants>.Get.m_heroStats;
+                if (stats == null || stats.Length < (int)eHeroStatTypes.Count) bad("chaos head start: Constants.m_heroStats has fewer than the hero stats");
+            }
         }
     }
 

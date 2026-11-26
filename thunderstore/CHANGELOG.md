@@ -8,8 +8,9 @@ The chaos update. Everything since 1.4.6.
   as before with two more tries at the boss, Continue in chaos turns the rest of the game into a chaos game, and
   End run ends it. Running out of boss tries now asks too, even if no one has won yet.
 - Chaos grows: start it from Chaos on the main menu, or pick Continue in chaos when a run ends.
-- A chaos game gives every hero a head start: level 3 and 120 gold, where a normal game stands once its monsters
-  reach tier 2.
+- A chaos game gives every hero a head start: level 4 and 160 gold, with the Vitality those levels bring and a
+  point more of Vitality, Strength and Agility. No hero starts a chaos game with a stat below normal: a god's or
+  origin's lowered stats are raised back, and what they add is kept.
 - Before the first floor, every player picks each starting monster's tier 2 form on the evolve screen.
 - Chaos floors are built mostly from big rooms: wider, deeper copies of the game's own rooms, grown out of their own
   floor and walls, with more enemies and props to fill them. Every room still fits on one screen.

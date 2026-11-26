@@ -153,7 +153,13 @@ namespace CrawlFurther.Game
         static void AddTries(bool chaos)
         {
             Continues++;
-            if (chaos) ChaosMode.OnContinue();
+            if (chaos)
+            {
+                ChaosMode.OnContinue();
+#if CHAOS_NEXT
+                try { ChaosBalance.NoLoweredStatsAll(); } catch (Exception e) { FurtherCore.Log.LogWarning("Chaos stats: " + e.Message); }
+#endif
+            }
             SystemMenu.SetBossAttemptsAllowed(SystemMenu.GetBossAttemptsAllowed() + ExtraBossAttempts);
             FurtherCore.Log.LogInfo("Game continued (" + Continues + "): " + SystemPlayers.GetTotalBossAttempts() + " of "
                                     + SystemMenu.GetBossAttemptsAllowed() + " boss tries used");

@@ -23,8 +23,9 @@ NEW IN 1.5.0
     plays on as before with two more tries at the boss, Continue in chaos turns the rest of the game into a
     chaos game, and End run ends it. Running out of boss tries now asks too, even if no one has won yet.
   - Chaos grows: start it from Chaos on the main menu, or pick Continue in chaos when a run ends.
-  - A chaos game gives every hero a head start: level 3 and 120 gold, where a normal game stands once its
-    monsters reach tier 2.
+  - A chaos game gives every hero a head start: level 4 and 160 gold, with the Vitality those levels bring
+    and a point more of Vitality, Strength and Agility. No hero starts a chaos game with a stat below
+    normal: a god's or origin's lowered stats are raised back, and what they add is kept.
   - Before the first floor, every player picks each starting monster's tier 2 form on the evolve screen.
   - Chaos floors are built mostly from big rooms: wider, deeper copies of the game's own rooms, grown out of
     their own floor and walls, with more enemies and props to fill them. Every room still fits on one screen.
@@ -456,9 +457,10 @@ CHAOS
   their own floor and walls, with more enemies and props. Each still fits on one screen; a room that can't
   grow cleanly keeps its own size. ChaosBigRooms under [Game] turns them off.
   Head start: a chaos game started from the menu begins where a normal game stands once its monsters reach
-  tier 2. Every hero starts at level 3 (with the Vitality that level brings) and 120 gold, and before the
-  first floor every player picks each starting monster's tier 2 form on the evolve screen, for free. A
-  line left alone evolves at random.
+  tier 2. Every hero starts at level 4 (with the Vitality those levels bring), 160 gold and a point more
+  of Vitality, Strength and Agility. A stat a god or origin lowers starts at its normal value instead,
+  in a game continued in chaos too. Before the first floor every player picks each starting monster's
+  tier 2 form on the evolve screen, for free. A line left alone evolves at random.
   Pace: the hero levels faster, wrath comes faster and gold a little quicker. A game continued in chaos
   picks up the faster pace from then on.
   Turn chaos off with Chaos under [Game] in com.firefightermate.crawlfurther.cfg.
