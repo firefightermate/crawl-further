@@ -27,6 +27,9 @@ NEW IN 1.5.0
     and a point more of Vitality, Strength and Agility. No hero starts a chaos game with a stat below
     normal: a god's or origin's lowered stats are raised back, and what they add is kept.
   - Before the first floor, every player picks each starting monster's tier 2 form on the evolve screen.
+  - On a chaos game's first floor the shop opens off the first room past the start, so the head start's gold
+    can be spent straight away. That first room has no monster statues, pentagrams or door locks, and the
+    floor carries on past it to the stairs as usual.
   - Chaos floors are built mostly from big rooms: wider, deeper copies of the game's own rooms, grown out of
     their own floor and walls, with more enemies and props to fill them. Every room still fits on one screen.
   - The hero levels faster in chaos, monster players earn wrath faster, and gold comes in a little quicker.
@@ -460,7 +463,10 @@ CHAOS
   tier 2. Every hero starts at level 4 (with the Vitality those levels bring), 160 gold and a point more
   of Vitality, Strength and Agility. A stat a god or origin lowers starts at its normal value instead,
   in a game continued in chaos too. Before the first floor every player picks each starting monster's
-  tier 2 form on the evolve screen, for free. A line left alone evolves at random.
+  tier 2 form on the evolve screen, for free. A line left alone evolves at random. On the first floor the
+  shop opens off the first room past the start room, and that room has no monster statues, pentagrams
+  or door locks. If no door there fits the shop, it goes on the room after, and failing that wherever
+  the game would put it.
   Pace: the hero levels faster, wrath comes faster and gold a little quicker. A game continued in chaos
   picks up the faster pace from then on.
   Turn chaos off with Chaos under [Game] in com.firefightermate.crawlfurther.cfg.

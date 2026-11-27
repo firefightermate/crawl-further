@@ -12,6 +12,9 @@ The chaos update. Everything since 1.4.6.
   point more of Vitality, Strength and Agility. No hero starts a chaos game with a stat below normal: a god's or
   origin's lowered stats are raised back, and what they add is kept.
 - Before the first floor, every player picks each starting monster's tier 2 form on the evolve screen.
+- On a chaos game's first floor the shop opens off the first room past the start, so the head start's gold can be
+  spent straight away. That first room has no monster statues, pentagrams or door locks, and the floor carries on
+  past it to the stairs as usual.
 - Chaos floors are built mostly from big rooms: wider, deeper copies of the game's own rooms, grown out of their own
   floor and walls, with more enemies and props to fill them. Every room still fits on one screen.
 - The hero levels faster in chaos, monster players earn wrath faster, and gold comes in a little quicker.

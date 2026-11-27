@@ -552,6 +552,7 @@ namespace CrawlFurther.Content.Tips
             {
                 "Start a chaos game from <color=#d4be9c>Chaos</color> on the main menu, or pick <color=#d4be9c>Continue in chaos</color> when a run ends.",
                 "<color=#d4be9c>Chaos games</color> give every hero a <color=#d4be9c>head start</color>: a few levels and gold to spend. Before the first floor each player picks their monsters' <color=#d4be9c>second forms</color>.",
+                "On the first floor the <color=#d4be9c>shop</color> is right by the start, so the gold can be spent at once.",
                 "The hero holds <color=#d4be9c>two spells</color>, levels faster, and wrath and gold come quicker.",
                 "<color=#d4be9c>Big rooms:</color> most chaos floors are built from bigger copies of the game's rooms.",
             }),
