@@ -52,6 +52,9 @@ namespace CrawlFurther.Content
             SelfTest.AddSection(1900, "room objects B (fun and secret)", () => ObjectPack2.SelfCheck(Bad));
             SelfTest.AddSection(2200, "ghost slots (Ascension, Thralls)", () => GhostSlots.SelfCheck(Bad));
             SelfTest.AddSection(2300, "silver variants", () => SilverVariants.SelfCheck(Bad));
+#if CHAOS_NEXT && ROT_GARDENS
+            SelfTest.AddSection(1490, "Rot Gardens", () => Content.Chaos.RotGardens.SelfCheck(Bad));
+#endif
         }
 
         // ------------------------------------------------------------------------------------------ trees

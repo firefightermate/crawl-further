@@ -240,8 +240,9 @@ namespace CrawlFurther.Content.Gods.Ossivar
             Add<OssCrowSeekFx>(CrowShot);
             // Murder's crows: a fan from its shoulders that bends in a little, about 180 px
             CrowWall = Thrown("ModOssCrowWall", "FxOssCrow", 8, 7, 160f, 1.1f, 0.7f, 0.4f);
-            Add<OssCrowSeekFx>(CrowWall);
-            if (CrowWall != null) CrowWall.GetComponent<OssCrowSeekFx>().turn = 45f;
+            // the seek component is added when a crow spawns (Add<T>), so the wall's gentler turn is set there too
+            if (CrowWall != null)
+                FxFactory.OnSpawn[CrowWall] = i => { (i.GetComponent<OssCrowSeekFx>() ?? i.AddComponent<OssCrowSeekFx>()).turn = 45f; };
 
             // ---- The Ossuary
             OssuarySlam = FxKit.TimedHit("ModOssuarySlam", "TrollGroundPoundBigShockwave", "FxSpikeRing", "Play", 0, 3, 1.3f, 1.4f,

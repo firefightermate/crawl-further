@@ -9,8 +9,25 @@ M = json.load(open(os.path.join(DATA, "mod.json")))
 def vtier(c): return 1 if c < 0.5 else 2 if c < 2 else 3 if c < 4 else 4   # vanilla costs 0, 1, 2.5, 4
 def mtier(c): return 1 if (c or 0) < 2 else 3 if c < 4 else 4               # mod costs 0, 2.5, 4.5 -> vanilla 0, 2.5, 4
 
+def is_combo(m):
+    """A combo (the game's Combo attack order): pressing attack again within a beat chains the next step, so a
+    player who keeps attacking runs the whole chain. The game's own monsters say so (order 2); ours have short
+    cooldowns on every step but the finisher."""
+    a = m["attacks"]
+    if m.get("order") == 2:
+        return len(a) >= 2
+    return len(a) >= 2 and all(x["cd"] <= 0.65 for x in a[:-1]) and a[-1]["cd"] > 0.65
+
+
 def basic(m, mult=1.0):
     best, w, rng = 0.0, None, False
+    if is_combo(m):
+        # the chain's damage over the chain's time: no step can be repeated on its own short cooldown
+        d = sum((a["dmg"] + 0.5 * a["linger"]) * mult for a in m["attacks"])
+        cyc = sum(max(a.get("busy") or a["len"], a["len"]) + a["cd"] * m.get("_cdm", 1.0) for a in m["attacks"])
+        a0 = m["attacks"][0]
+        rng = any((a.get("proj") or 0) > 0 or (a.get("reach") or a.get("rangeOuter") or 0) >= 100 for a in m["attacks"])
+        return (d / cyc if cyc > 0 else 0.0), a0["windup"], rng
     for a in m["attacks"]:
         d = (a["dmg"] + 0.5 * a["linger"]) * mult
         cyc = max(a.get("busy", a["len"]), a["len"]) + a["cd"] * m.get("_cdm", 1.0)

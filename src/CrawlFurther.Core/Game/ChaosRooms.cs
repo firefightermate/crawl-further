@@ -36,8 +36,10 @@ namespace CrawlFurther.Game
         public static bool Enabled = true;
         /// <summary>A big room is picked this many times as often as the same room at its own size.</summary>
         public static float BigWeight = 4f;
-        /// <summary>Spawners in a big room: the room's usual count times 1 + (area ratio - 1) times this.</summary>
-        public static float EnemyGrowth = 0.5f;
+        /// <summary>Spawners in a big room: the room's usual count times 1 + (area ratio - 1) times this. The grown rooms
+        /// average 1.77 times the area, so 0.3 gives a big room about a quarter more enemies and a chaos floor about a
+        /// fifth more (0.5 before 2026-12-19, part of the pace being too fast).</summary>
+        public static float EnemyGrowth = 0.3f;
 
         // limits shared with tools/chaos/room_stretch.py
         const float MaxW = 320f, MaxH = 160f, GrowW = 1.6f, GrowH = 1.35f;

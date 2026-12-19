@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0
+## 1.5.1
 
 The chaos update. Everything since 1.4.6.
 
@@ -8,12 +8,24 @@ The chaos update. Everything since 1.4.6.
   as before with two more tries at the boss, Continue in chaos turns the rest of the game into a chaos game, and
   End run ends it. Running out of boss tries now asks too, even if no one has won yet.
 - Chaos grows: start it from Chaos on the main menu, or pick Continue in chaos when a run ends.
-- A chaos game gives every hero a head start: level 3 and 120 gold, where a normal game stands once its monsters
-  reach tier 2.
+- A chaos game gives every hero a head start: level 4 and 100 gold, with the Vitality those levels bring and a
+  point more of Vitality, Strength and Agility. No hero starts a chaos game with a stat below normal: a god's or
+  origin's lowered stats are raised back, and what they add is kept.
 - Before the first floor, every player picks each starting monster's tier 2 form on the evolve screen.
+- On a chaos game's first floor the shop opens off the first room past the start, so the head start's gold can be
+  spent straight away. That first room has no monster statues, pentagrams or door locks, and the floor carries on
+  past it to the stairs as usual.
 - Chaos floors are built mostly from big rooms: wider, deeper copies of the game's own rooms, grown out of their own
   floor and walls, with more enemies and props to fill them. Every room still fits on one screen.
-- The hero levels faster in chaos, monster players earn wrath faster, and gold comes in a little quicker.
+- Chaos keeps a normal game's pace once the head start is spent. Big rooms hold more monsters, so XP, wrath and
+  gold are trimmed to pay out about what a normal floor does, and monsters evolve no sooner than usual.
+- Rot Gardens, the first chaos floor of its own: now and then a stretch of chaos floors is an old underground garden
+  gone to fungus. Paved paths cross each room between cobble-edged beds of caps and puffballs, lit by glowing
+  clumps, with giant caps against moss-hung walls. Puffballs burst at a hit from anyone into spores that daze the
+  hero, and spore drifts float across a room while a fight is on.
+- Monsters the combos made too strong were toned down: a few of Kaurn's, Ossivar's, Sylvene's, Vhorrul's and
+  Bel'Mora's. Twelve vault challenge goals went up a level for monsters that got stronger with their combos.
+- Ossivar is back. Since 1.3.3 a fault while his crow wall was built kept the god and his monsters out of the game.
 - Test mode (F2) has a Chaos page: turn chaos on, pick how many big rooms a floor gets, and reload the floor built
   around any big room to look at it.
 

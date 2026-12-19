@@ -18,9 +18,18 @@ chaos is on again. Rot Gardens stays out (`ROT_GARDENS`).
 - Rot Gardens is held back while it is redesigned: its pack, its `ChaosBiomes` setting, its pause page and
   `art/out_biomes` are only built with `ROT_GARDENS=1` (build.sh and package.sh). Without it `Biomes.Enabled` is
   false.
+- `ChaosShop`: on a chaos game's first floor (`MapGenerator.Start` prefix), the first room spawned off the root
+  while the chain to the stairs is built (`SpawnFromDoor` postfix, past a corridor) is the first room. No side
+  rooms grow off it (`IncrementCurrentDoor` prefix once `m_finalRoom` is set), and the store placement
+  (`CoroutineSpawnRoomRandomlyOnMap` with the store prefab) is taken over: the store goes on one of its free doors,
+  using the game's `DoorRayTest` and `CoroutineRoomBodyCollidedTest`, then the room after it, then the game's own
+  placement. The first room gets no enemy spawners (`Room.SpawnEnemySpawners`), no statues (`Room.SpawnProps` with
+  `m_prefabStatues`) and no door lock (`m_roomsSinceLocks` held at 0 during its `SpawnRoomContent`). Self-test 1476.
 - `ChaosBalance` head start. When a new chaos game loads its first floor (`SystemMain.LoadLevel("SceneGame")`
-  prefix, `SystemGame` not started and on level 0), every active player is levelled to `HeadStartLevel` (3) with
-  `OnCollectXP` and given `HeadStartGoldPerLevel` x level (40 x 3) gold. Their level-ups pay no wrath to the others
+  prefix, `SystemGame` not started and on level 0), every active player is levelled to `HeadStartLevel` (4) with
+  `OnCollectXP` and given `HeadStartGoldPerLevel` x level (40 x 4) gold. `NoLoweredStats` raises any hero stat a
+  god or origin set below `Constants.m_heroStats[].m_starting` back to it (also on Continue in chaos), then
+  `HeadStartStatBonus` (1) goes onto Vitality, Strength and Agility. Their level-ups pay no wrath to the others
   (`OnOtherPlayerLeveledUp` skipped) and skip the chaos XP and gold scaling. `OnLevelStart` then clears the
   floor's stats, so the evolve screen shows the levels as already had.
 - The players then go to `SceneMenuEvolve` instead of the floor, with `MenuEvolve.m_debugSkipResults` set (the
