@@ -1,8 +1,9 @@
-"""Rot Gardens, the first Crawl Chaos biome: its props, floor dressing and spore effects, drawn at game scale.
+"""Rot Gardens, the first Crawl Chaos biome: its props and spore effects, drawn at game scale.
 
-The props are painted with the concept painters (tools/concepts/props.py and paint.py: small 3D shapes shaded in
-hue-shifted ramps like the game's own props) and baked to sheets, each prop its own sheet with its feet at the bottom
-centre of the cell. Glowing parts (gills, spots, ink, egg yolks, root tips) are baked into the colours.
+The props come from tools/concepts/rot_scene.py (the designed rooms' own painters: small 3D shapes shaded in Crawl's
+muted ramps) and are baked to sheets, each prop its own sheet with its feet at the bottom centre of the cell. Glowing
+parts are baked into the colours. The floor itself (paths, beds, moss, the glow on the ground) is painted in the game
+by src/CrawlFurther/Chaos/RotScene.cs.
 
     python3 tools/sprites/biome_rot.py          -> art/out_biomes/BiomeRot*.png + .json, and a board in build/
 """
@@ -18,22 +19,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "concepts"))
 import paint as P  # noqa: E402
-import props as Q  # noqa: E402
 
 OUT = os.path.join(ROOT, "art", "out_biomes")
 
-# Crawl's muted range (v2, after the owner's "the props don't fit crawls styles"): dusty plum and damp ochre caps,
-# bone stems, one small dim glow each. The first pass's bright magenta and teal are gone.
-MAG, TEALG = (104, 70, 92), (120, 176, 150)
-OCH, AMBG = (122, 90, 62), (196, 160, 96)
-PALE, BLUEG = (186, 180, 170), (150, 176, 190)
-STEM = (148, 136, 124)
-GLOW_K = 0.35
 # spores: a sickly yellow-green, apart from the floor's greens so the hazard reads
 SPORE = (176, 178, 96)
 SPORE_LIGHT = (220, 216, 140)
 SPORE_DARK = (104, 104, 58)
-PUFF = (164, 156, 104)      # puffballs share the spores' colour: the thing that bursts looks like what it holds
 
 
 def bake(im, em, k=0.85):
@@ -95,76 +87,38 @@ def squash(im, k):
 
 
 # ------------------------------------------------------------------ props
+# The fourth design (2026-12-19): the props are the ones tools/concepts/rot_scene.py plants in its designed rooms, made
+# by the same functions, so the game shows what the preview shows. Each is a family of sheets the room plan picks from:
+#   BiomeRotCaps<colour><size><n>  cap clusters for the beds (colour M mauve, O ochre; size S, M, L, X)
+#   BiomeRotGiant<colour><n>       caps as tall as the wall, at its foot
+#   BiomeRotGlow<n>                glowing clumps that light the bed round them (a slow pulse)
+#   BiomeRotPuff<n>                puffballs, which burst into spores at a hit
+CAP_SIZES = {"S": (7, 3), "M": (10, 3), "L": (16, 5), "X": (21, 5)}
+COLOURS = {"M": "mauve", "O": "ochre"}
+
+
 def props():
+    import rot_scene as S
     made = {}
-    def cap(name, h, c, g, kind, seed):
-        im, em, foot, shadow = Q.giant_cap(h, c, g, stem=STEM, seed=seed, kind=kind)
-        im = bake(im, em, GLOW_K)
-        made[name] = (im, foot)
-        still(name, im, [("Hit", [squash(im, 0.08), squash(im, -0.04)], [0.06, 0.06])])
-    cap("BiomeRotCapParasol", 34, MAG, TEALG, "parasol", 3)
-    cap("BiomeRotCapParasolSmall", 22, MAG, TEALG, "parasol", 11)
-    cap("BiomeRotCapBell", 26, OCH, AMBG, "bell", 5)
-    cap("BiomeRotCapShelf", 20, OCH, AMBG, "shelf", 8)
-    for i, h in enumerate((20, 15)):
-        im, em, foot, sh = Q.ink_cap(h, PALE, BLUEG, seed=i + 2)
-        im = bake(im, em)
-        made["BiomeRotInkCaps%d" % (i + 1)] = (im, foot)
-        still("BiomeRotInkCaps%d" % (i + 1), im)
-    for i, r in enumerate((6, 4)):
-        im, em, foot, sh = Q.puffball(r, colour=PUFF, seed=i + 4)
-        made["BiomeRotPuffball%d" % (i + 1)] = (im, foot)
-        still("BiomeRotPuffball%d" % (i + 1), im, [("Hit", [squash(im, 0.12), squash(im, -0.06)], [0.05, 0.06])])
-    for i, (L, c, f) in enumerate(((44, (86, 66, 62), MAG), (32, (80, 64, 58), OCH))):
-        im, em, foot, sh = Q.rotten_log(L, colour=c, cap=f, glow=1, seed=9 - i * 5)
-        im = bake(im, em, 0.6)
-        made["BiomeRotLog%d" % (i + 1)] = (im, foot)
-        still("BiomeRotLog%d" % (i + 1), im)
-    for i in range(2):
-        im, em, foot, sh = Q.pod_cluster(seed=i + 3)
-        im = bake(im, em, 0.7)
-        made["BiomeRotEggSacs%d" % (i + 1)] = (im, foot)
-        still("BiomeRotEggSacs%d" % (i + 1), im)
-    for i in range(2):
-        im, em = Q.wall_roots(18, 26, colour=(96, 74, 86), seed=i + 4, tips=TEALG, moss=(60, 96, 74))
-        im = bake(P.trim(im, em)[0], P.trim(im, em)[1])
-        made["BiomeRotRoots%d" % (i + 1)] = (im, None)
-        still("BiomeRotRoots%d" % (i + 1), im)
-    # floor dressing: little caps, mycelium mats, moss
-    for i, (c, g) in enumerate(((MAG, TEALG), (OCH, AMBG), (MAG, TEALG))):
-        im, em = Q.pins(c, g, seed=i * 3 + 1, count=6 + i, spread=6 + i)
-        im = bake(*P.trim(im, em))
-        made["BiomeRotPins%d" % (i + 1)] = (im, None)
-        still("BiomeRotPins%d" % (i + 1), im)
-    for i, (w, h) in enumerate(((40, 16), (28, 12))):
-        im, em = Q.mycelium(w, h, seed=i + 7, glow=TEALG)
-        im = bake(im, em)
-        made["BiomeRotMycelium%d" % (i + 1)] = (im, None)
-        still("BiomeRotMycelium%d" % (i + 1), im)
-    for i, (w, h) in enumerate(((30, 14), (20, 10))):
-        im = moss(w, h, seed=i + 2)
-        made["BiomeRotMoss%d" % (i + 1)] = (im, None)
-        still("BiomeRotMoss%d" % (i + 1), im)
+    for ck, colour in COLOURS.items():
+        for sk, (size, n) in CAP_SIZES.items():
+            for v in ((1,) if sk == "X" else (1, 2)):
+                name = "BiomeRotCaps%s%s%d" % (ck, sk, v)
+                made[name] = still(name, S.cap_cluster(size * 131 + v * 17 + ord(ck), colour, size, n))
+        for v in (1, 2):
+            name = "BiomeRotGiant%s%d" % (ck, v)
+            made[name] = still(name, S.giant_cap(900 + v * 37 + ord(ck), colour))
+    for v in (1, 2, 3):
+        name = "BiomeRotGlow%d" % v
+        im, em = S.glow_caps(400 + v * 23)
+        bb = im.getbbox()
+        frames = [bake(im, em, k).crop(bb) for k in (0.55, 0.72, 0.9, 0.72)]
+        made[name] = cell_sheet(name, frames, [{"name": "Idle", "frames": [0, 1, 2, 3], "durations": [0.45, 0.35, 0.5, 0.35]}])
+    for v, r in ((1, 3.4), (2, 4.0), (3, 4.6)):
+        name = "BiomeRotPuff%d" % v
+        im = S.puffball(600 + v * 11, r)
+        made[name] = still(name, im, extra=[("Hit", [squash(im, 0.18), squash(im, 0.08)], [0.05, 0.06])])
     return made
-
-
-def moss(w, h, seed=0):
-    """A soft patch of moss for the floor: an uneven blot, darker at the edge, lit specks inside."""
-    n = P.Noise(seed)
-    rnd = random.Random(seed)
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    px = im.load()
-    tones = P.ramp((62, 94, 74), n=5, dark=0.5, light=1.25)
-    for y in range(h):
-        for x in range(w):
-            d = ((x + 0.5 - w / 2) / (w / 2)) ** 2 + ((y + 0.5 - h / 2) / (h / 2)) ** 2
-            v = d + (n.fbm(x, y, 4) - 0.5) * 0.9
-            if v < 0.9:
-                k = 1 if v > 0.7 else (2 if v > 0.35 else 3)
-                if n.v(x * 2.3, y * 2.3, 1) > 0.8:
-                    k = 4
-                px[x, y] = tones[k] + (200 if v > 0.7 else 235,)
-    return im
 
 
 # ------------------------------------------------------------------ spores

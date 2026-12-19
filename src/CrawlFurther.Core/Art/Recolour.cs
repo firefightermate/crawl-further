@@ -19,6 +19,13 @@ namespace CrawlFurther.Art
         /// <summary>A colour function; it keeps alpha unless it means to change it.</summary>
         public delegate Color32 Fn(Color32 c);
 
+        /// <summary>Work on a whole recoloured frame (pixels bottom-up, width, height) after its colours: moss on a
+        /// wall's top edge, say. Runs by key, on frames at least 12 px tall (the small bits under a key are left).</summary>
+        public delegate void DetailFn(Color32[] px, int w, int h);
+
+        /// <summary>Frame detail by recolour key (see <see cref="DetailFn"/>).</summary>
+        public static readonly Dictionary<string, DetailFn> Details = new Dictionary<string, DetailFn>();
+
         static readonly Dictionary<string, exAtlas> s_frames = new Dictionary<string, exAtlas>();
         static readonly Dictionary<string, exSpriteAnimClip> s_clips = new Dictionary<string, exSpriteAnimClip>();
 
@@ -41,6 +48,35 @@ namespace CrawlFurther.Art
             };
         }
 
+        /// <summary>Colours by brightness: each pixel's luminance (0..1) looked up along <paramref name="stops"/>
+        /// (luminance, colour), in order. Keeps the art's shading and replaces its colours.</summary>
+        public static Fn GradientMap(params KeyValuePair<float, Color32>[] stops)
+        {
+            return c =>
+            {
+                if (c.a == 0 || stops.Length == 0) return c;
+                float l = (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) / 255f;
+                Color32 o = stops[stops.Length - 1].Value;
+                if (l <= stops[0].Key) o = stops[0].Value;
+                else
+                    for (int i = 0; i + 1 < stops.Length; i++)
+                    {
+                        if (l > stops[i + 1].Key) continue;
+                        float t = (l - stops[i].Key) / Mathf.Max(1e-5f, stops[i + 1].Key - stops[i].Key);
+                        o = Color32.Lerp(stops[i].Value, stops[i + 1].Value, t);
+                        break;
+                    }
+                o.a = c.a;
+                return o;
+            };
+        }
+
+        /// <summary>One gradient stop.</summary>
+        public static KeyValuePair<float, Color32> Stop(float lum, byte r, byte g, byte b)
+        {
+            return new KeyValuePair<float, Color32>(lum, new Color32(r, g, b, 255));
+        }
+
         /// <summary>The frame <paramref name="index"/> of <paramref name="atlas"/>, recoloured: a one-frame atlas of ours.
         /// Null if the frame can't be read.</summary>
         public static exAtlas Frame(exAtlas atlas, int index, string key, Fn fn)
@@ -59,6 +95,8 @@ namespace CrawlFurther.Art
                 var c = t.GetPixels(x, y, w, h);
                 var px = new Color32[c.Length];
                 for (int i = 0; i < c.Length; i++) px[i] = fn(c[i]);
+                DetailFn det;
+                if (h >= 12 && Details.TryGetValue(key, out det) && det != null) det(px, w, h);
                 var tex = new Texture2D(w, h, TextureFormat.ARGB32, false) { name = "Recolour_" + el.name + "_" + key, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                 tex.SetPixels32(px);
                 tex.Apply(false);

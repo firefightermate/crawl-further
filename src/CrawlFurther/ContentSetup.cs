@@ -63,14 +63,14 @@ namespace CrawlFurther.Content
                 "When a run ends, won or lost, offer to keep playing with two more tries at the boss (as it was, or in chaos).").Value;
 #if CHAOS_NEXT
             Game.ChaosMode.Enabled = Plugin.I.Config.Bind("Game", "Chaos", true,
-                "Chaos: a Chaos entry on the main menu, and a Continue in chaos choice when a run ends (the hero holds two spells, monsters start at tier 2, levels, wrath and gold come faster).").Value;
+                "Chaos: a Chaos entry on the main menu, and a Continue in chaos choice when a run ends (the hero holds two spells, a head start, monsters start at tier 2, floors of big rooms and Rot Gardens).").Value;
             Game.ChaosRooms.Enabled = Plugin.I.Config.Bind("Game", "ChaosBigRooms", true,
                 "Chaos floors are built mostly from bigger copies of the game's rooms. Off: chaos uses the rooms at their own size.").Value;
 #if ROT_GARDENS
             Game.Biomes.Enabled = Plugin.I.Config.Bind("Game", "ChaosBiomes", true,
                 "Chaos games have their own kinds of floor (Rot Gardens) mixed in with the game's. Off: chaos keeps the game's floors.").Value;
 #else
-            // Rot Gardens is being redesigned and is held back (ROT_GARDENS): chaos keeps the game's floors
+            // a build without Rot Gardens (NO_ROT_GARDENS=1): chaos keeps the game's floors
             Game.Biomes.Enabled = false;
 #endif
 #else

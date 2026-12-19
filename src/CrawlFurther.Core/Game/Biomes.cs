@@ -44,6 +44,42 @@ namespace CrawlFurther.Game
         public string[] floorNames;
         /// <summary>Runs on every room of the biome when it spawns (add the hazard's component here).</summary>
         public Action<GameObject> roomSpawned;
+        /// <summary>A designed floor in place of <see cref="floor"/> and <see cref="floorDetail"/>: paints a room's whole
+        /// floor picture from its shape (the game's own pixels, untouched) and returns the room's plan (what to place
+        /// where), or null.</summary>
+        public Func<FloorShot, object> floorScene;
+        /// <summary>Places a room's plan, as the room first fills (before the game's statues, monsters and props, which
+        /// then keep clear of it).</summary>
+        public Action<Room, object> plant;
+        /// <summary>Work on each wall frame after <see cref="wall"/> (moss along its top, damp at its foot).</summary>
+        public Recolour.DetailFn wallDetail;
+        /// <summary>True: no random props at all (the game's or the biome's); the room plans are the whole dressing.</summary>
+        public bool planOnly;
+    }
+
+    /// <summary>A room's floor picture handed to <see cref="BiomeDef.floorScene"/>.</summary>
+    public class FloorShot
+    {
+        /// <summary>Pixels bottom-up, as the game drew them; paint over them in place.</summary>
+        public Color32[] px;
+        public int w, h;
+        /// <summary>The picture's bottom-left corner in the room's space.</summary>
+        public float left, bottom;
+        /// <summary>The room's prefab name, and a seed from it.</summary>
+        public string room;
+        public int seed;
+        /// <summary>The shop or the portal room: floor only, nothing placed.</summary>
+        public bool bare;
+        /// <summary>A starting room (the fight for the hero happens in its middle).</summary>
+        public bool start;
+    }
+
+    /// <summary>On each spawned room built with a plan: the plan, placed once as the room first fills.</summary>
+    public class BiomeRoomPlan : MonoBehaviour
+    {
+        public BiomeDef def;
+        public object plan;
+        public bool done;
     }
 
     /// <summary>
@@ -204,11 +240,12 @@ namespace CrawlFurther.Game
                 moved.a = fade.a;
                 R.Set(env, "m_fadeToFloorColour", moved);
             }
+            if (d.wallDetail != null) Recolour.Details["wall" + d.id] = d.wallDetail;
             var rooms = new Dictionary<Room, Room>();
             foreach (var f in new[] { "m_roomGroupStarting", "m_roomGroup2p", "m_roomGroup3p", "m_roomGroup4p" })
-                R.Set(env, f, RoomGroup(d, R.Get<SpawnGroup>(game, f), rooms));
-            R.Set(env, "m_roomStore", Skin(d, R.Get<Room>(game, "m_roomStore"), rooms));
-            R.Set(env, "m_roomPortal", Skin(d, R.Get<Room>(game, "m_roomPortal"), rooms));
+                R.Set(env, f, RoomGroup(d, R.Get<SpawnGroup>(game, f), rooms, f == "m_roomGroupStarting"));
+            R.Set(env, "m_roomStore", Skin(d, R.Get<Room>(game, "m_roomStore"), rooms, bare: true));
+            R.Set(env, "m_roomPortal", Skin(d, R.Get<Room>(game, "m_roomPortal"), rooms, bare: true));
             var doors = R.Get<GameObject[]>(game, "m_doors");
             if (doors != null)
             {
@@ -254,7 +291,7 @@ namespace CrawlFurther.Game
             }
         }
 
-        static SpawnGroup RoomGroup(BiomeDef d, SpawnGroup game, Dictionary<Room, Room> rooms)
+        static SpawnGroup RoomGroup(BiomeDef d, SpawnGroup game, Dictionary<Room, Room> rooms, bool start)
         {
             if (game == null) return null;
             var g = NewGroup("Biome" + d.id + game.name, game);
@@ -263,12 +300,12 @@ namespace CrawlFurther.Game
             foreach (var it in items)
             {
                 var room = it.Key.GetComponent<Room>();
-                var skin = room != null ? Skin(d, room, rooms) : null;
+                var skin = room != null ? Skin(d, room, rooms, start: start) : null;
                 g.m_items.Add(new SpawnItem { m_object = skin != null ? skin.gameObject : it.Key, m_chance = it.Value });
                 if (room == null || skin == null || !ChaosRooms.Enabled) continue;
                 var big = ChaosRooms.Big(room);
                 if (big == null) { ChaosRooms.Pair(skin, null, ChaosRooms.WhyNot(room)); continue; }
-                var bigSkin = Skin(d, big, rooms);
+                var bigSkin = Skin(d, big, rooms, start: start);
                 if (bigSkin == null) continue;
                 ChaosRooms.Pair(skin, bigSkin);
                 ChaosRooms.MarkBig(bigSkin.gameObject, ChaosRooms.AreaOf(big.gameObject));
@@ -276,9 +313,10 @@ namespace CrawlFurther.Game
             return g;
         }
 
-        /// <summary>A recoloured copy of a room: its floor picture rebuilt (colours and detail), everything else
-        /// recoloured frame by frame; the biome's room hook runs on each one spawned.</summary>
-        static Room Skin(BiomeDef d, Room src, Dictionary<Room, Room> done)
+        /// <summary>A recoloured copy of a room: its floor picture rebuilt (painted as a scene, or recoloured with
+        /// detail), everything else recoloured frame by frame; the biome's room hook runs on each one spawned, and a
+        /// scene's plan rides along to be placed when the room fills.</summary>
+        static Room Skin(BiomeDef d, Room src, Dictionary<Room, Room> done, bool start = false, bool bare = false)
         {
             if (src == null) return null;
             Room r;
@@ -288,20 +326,30 @@ namespace CrawlFurther.Game
             r = go.GetComponent<Room>();
             var floor = go.GetComponent<exSprite>();
             bool floorDone = false;
-            if (floor != null && d.floor != null)
+            object plan = null;
+            if (floor != null && (d.floor != null || d.floorScene != null))
             {
                 try
                 {
                     var pic = ChaosRooms.Picture(floor, go.transform);
                     if (pic != null)
                     {
-                        for (int i = 0; i < pic.px.Length; i++) pic.px[i] = d.floor(pic.px[i]);
-                        if (d.floorDetail != null) d.floorDetail(pic.px, pic.w, pic.h, new System.Random(src.name.GetHashCode()));
-                        ChaosRooms.Apply(pic, go.transform, "Biome" + d.id + "_" + src.name + "_floor");
+                        if (d.floorScene != null)
+                            plan = d.floorScene(new FloorShot
+                            {
+                                px = pic.px, w = pic.w, h = pic.h, left = pic.left, bottom = pic.bottom, room = src.name,
+                                seed = StableHash(src.name) ^ (pic.w * 7919 + pic.h), bare = bare, start = start,
+                            });
+                        else
+                        {
+                            for (int i = 0; i < pic.px.Length; i++) pic.px[i] = d.floor(pic.px[i]);
+                            if (d.floorDetail != null) d.floorDetail(pic.px, pic.w, pic.h, new System.Random(src.name.GetHashCode()));
+                        }
+                        ChaosRooms.Apply(pic, go.transform, "Biome" + d.id + "_" + src.name + "_" + pic.w + "_floor");
                         floorDone = true;
                     }
                 }
-                catch (Exception e) { FurtherCore.Log.LogWarning("Biome " + d.id + ": " + src.name + " floor: " + e.Message); }
+                catch (Exception e) { FurtherCore.Log.LogWarning("Biome " + d.id + ": " + src.name + " floor: " + e); plan = null; }
             }
             Recolour.Tree(go, s =>
             {
@@ -309,14 +357,46 @@ namespace CrawlFurther.Game
                 if (IsLight(s.gameObject)) return default(KeyValuePair<string, Recolour.Fn>);
                 return new KeyValuePair<string, Recolour.Fn>("wall" + d.id, d.wall);
             });
-            if (d.roomSpawned != null)
+            if (d.roomSpawned != null || (plan != null && d.plant != null))
             {
                 Action<GameObject> prev;
                 FxFactory.OnSpawn.TryGetValue(go, out prev);
-                FxFactory.OnSpawn[go] = prev + d.roomSpawned;
+                if (d.roomSpawned != null) prev += d.roomSpawned;
+                if (plan != null && d.plant != null)
+                {
+                    var keep = plan;
+                    prev += inst =>
+                    {
+                        var p = inst.GetComponent<BiomeRoomPlan>() ?? inst.AddComponent<BiomeRoomPlan>();
+                        p.def = d; p.plan = keep; p.done = false;
+                    };
+                }
+                FxFactory.OnSpawn[go] = prev;
             }
             done[src] = r;
             return r;
+        }
+
+        /// <summary>A string hash that is the same every run (string.GetHashCode isn't promised to be).</summary>
+        static int StableHash(string s)
+        {
+            unchecked
+            {
+                int h = 23;
+                if (s != null) foreach (char c in s) h = h * 31 + c;
+                return h;
+            }
+        }
+
+        /// <summary>Places a room's plan once, as the room first fills.</summary>
+        internal static void Plant(Room room)
+        {
+            if (room == null) return;
+            var p = room.GetComponent<BiomeRoomPlan>();
+            if (p == null || p.done || p.def == null || p.def.plant == null) return;
+            p.done = true;
+            try { p.def.plant(room, p.plan); }
+            catch (Exception e) { FurtherCore.Log.LogError("Biome " + p.def.id + ": planting " + room.name + ": " + e); }
         }
 
         static bool IsLight(GameObject g)
@@ -329,6 +409,7 @@ namespace CrawlFurther.Game
         static SpawnGroup PropGroup(BiomeDef d, SpawnGroup game, List<KeyValuePair<GameObject, float>> mine, string kind)
         {
             var g = NewGroup("Biome" + d.id + "Props" + kind, game);
+            if (d.planOnly) return g;                 // an empty group: the game spawns nothing from it
             float mineTotal = 0f;
             foreach (var m in mine) if (m.Key != null) mineTotal += m.Value;
             float share = mineTotal > 0f ? Mathf.Clamp01(d.gamePropShare) : 1f;
@@ -372,6 +453,10 @@ namespace CrawlFurther.Game
             foreach (var f in new[] { "m_environmentCurr", "m_level" })
                 if (AccessTools.Field(typeof(SystemGame), f) == null) bad("biomes: SystemGame." + f + " missing");
             if (AccessTools.Method(typeof(SystemGame), "CalcEnvironment") == null) bad("biomes: SystemGame.CalcEnvironment missing");
+            if (AccessTools.Method(typeof(SystemLevel), "SpawnRoomContent") == null) bad("biomes: SystemLevel.SpawnRoomContent missing");
+            if (AccessTools.Method(typeof(HeroBattleManager), "SpawnRoomContent") == null) bad("biomes: HeroBattleManager.SpawnRoomContent missing");
+            foreach (var f in new[] { "m_propRects", "m_hasContent" })
+                if (AccessTools.Field(typeof(Room), f) == null) bad("biomes: Room." + f + " missing");
             var names = new List<string>();
             foreach (var e in GameEnvironments) if (e != null) names.Add(e.GetDisplayName());
             note("game environments: " + string.Join(", ", names.ToArray()));
@@ -380,10 +465,33 @@ namespace CrawlFurther.Game
                 else
                 {
                     int n = d.decals.Count + d.small.Count + d.large.Count + d.feature.Count;
-                    if (n == 0) bad("biome " + d.name + ": none of its props were built (art missing?)");
+                    if (n == 0 && !d.planOnly) bad("biome " + d.name + ": none of its props were built (art missing?)");
                     if (d.floor == null || d.wall == null) bad("biome " + d.name + ": no colours");
                     note("biome " + d.name + " (from " + d.baseEnvironment + "), " + n + " props");
                 }
+        }
+    }
+
+    /// <summary>A room built with a plan places it as it first fills, before the game's own content.</summary>
+    [HarmonyPatch(typeof(SystemLevel), "SpawnRoomContent")]
+    static class Patch_BiomePlant
+    {
+        static void Prefix(Room room)
+        {
+            if (room == null) return;
+            try { if (!R.Get<bool>(room, "m_hasContent")) Biomes.Plant(room); }
+            catch (Exception e) { FurtherCore.Log.LogError("Biome plant: " + e); }
+        }
+    }
+
+    /// <summary>The same for the starting room, which the hero fight fills.</summary>
+    [HarmonyPatch(typeof(HeroBattleManager), "SpawnRoomContent")]
+    static class Patch_BiomePlantStart
+    {
+        static void Prefix(Room room)
+        {
+            try { Biomes.Plant(room); }
+            catch (Exception e) { FurtherCore.Log.LogError("Biome plant (start): " + e); }
         }
     }
 

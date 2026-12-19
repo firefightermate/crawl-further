@@ -80,6 +80,24 @@ namespace CrawlFurther.Objects
             return go;
         }
 
+        /// <summary>Something small that glows where it stands on the floor (from the game's torch, which brings its
+        /// light and depth sorting and no collision): its light moved down to <paramref name="lightY"/> above the feet,
+        /// scaled by <paramref name="lightScale"/> and recoloured by <paramref name="light"/>.</summary>
+        public static GameObject Glow(string name, string sheet, Recolour.Fn light, float lightY, float lightScale)
+        {
+            var go = Clone("Torch1", name, sheet, true, 0f);
+            if (go == null) return null;
+            var glow = go.transform.Find("Lightsource_flicker");
+            if (glow != null)
+            {
+                glow.localPosition = new Vector3(0f, lightY, glow.localPosition.z);
+                glow.localScale = new Vector3(glow.localScale.x * lightScale, glow.localScale.y * lightScale, glow.localScale.z);
+                if (light != null) Recolour.Tree(glow.gameObject, name + "Light", light);
+            }
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            return go;
+        }
+
         static GameObject Clone(string vanilla, string name, string sheetId, bool animated, float offsetY = -2f)
         {
             var sh = SpriteSheets.Get(sheetId);

@@ -1,5 +1,5 @@
-#if CHAOS_NEXT
-// Next chaos update: compiled only with CHAOS_NEXT (build.sh sets it unless NO_CHAOS_NEXT=1).
+#if CHAOS_NEXT && ROT_GARDENS
+// Rot Gardens (held back behind ROT_GARDENS until it ships).
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -14,10 +14,11 @@ namespace CrawlFurther.Content.Chaos
     using CrawlFurther.Util;
 
     /// <summary>
-    /// Rot Gardens, the first chaos biome: the Caves gone over to fungus. The rooms are the Caves' (and their big
-    /// copies) in plum and mould green, with moss creeping over the floors; the props are glowing caps, puffballs,
-    /// rotten logs and mycelium. Hazard: puffballs and bell caps burst at a hit (anyone's) into a spore cloud that dazes
-    /// the hero, and while a fight is on, spore drifts float across the room.
+    /// Rot Gardens, the first chaos biome: an old underground kitchen garden the dungeon swallowed, built on the Caves'
+    /// rooms (and their big copies). Each room is a designed scene (<see cref="RotScene"/>): paved paths, soil and moss,
+    /// cobble-edged beds of caps and puffballs lit by glowing clumps, giant caps against a moss-hung wall. There are no
+    /// random props: the plan is the room's whole dressing. Hazard: puffballs burst at a hit (anyone's) into a spore cloud
+    /// that dazes the hero, and while a fight is on, spore drifts float across the room.
     /// </summary>
     public static class RotGardens
     {
@@ -30,7 +31,11 @@ namespace CrawlFurther.Content.Chaos
         public static BiomeDef Def;
         internal static GameObject Burst, Cloud, Drift;
 
-        static readonly Color32 Moss = new Color32(62, 94, 74, 255), MossLight = new Color32(88, 128, 92, 255), Glow = new Color32(110, 255, 220, 255);
+        // the plan's props, by family: [colour][size class][variant], giants [colour][variant], glows, puffs (by size)
+        static readonly GameObject[][][] s_caps = new GameObject[2][][];
+        static readonly GameObject[][] s_giants = new GameObject[2][];
+        static readonly List<GameObject> s_glows = new List<GameObject>(), s_puffs = new List<GameObject>();
+        static readonly string[] Colour = { "M", "O" }, SizeClass = { "S", "M", "L", "X" };
 
         public static void Register()
         {
@@ -47,86 +52,101 @@ namespace CrawlFurther.Content.Chaos
             };
             if (Drift != null) FxFactory.OnSpawn[Drift] = go => (go.GetComponent<SporeCloud>() ?? go.AddComponent<SporeCloud>()).Begin(Vector2.zero, DriftRx, DriftRy);
 
+            // the plan's props (tools/sprites/biome_rot.py)
+            for (int c = 0; c < 2; c++)
+            {
+                s_caps[c] = new GameObject[4][];
+                for (int k = 0; k < 4; k++)
+                {
+                    var list = new List<GameObject>();
+                    for (int v = 1; v <= (k == 3 ? 1 : 2); v++)
+                    {
+                        string n = "BiomeRotCaps" + Colour[c] + SizeClass[k] + v;
+                        float foot = new[] { 7f, 9f, 13f, 16f }[k];
+                        var g = PropKit.Still(n, n, foot, 4f);
+                        if (g != null) list.Add(g);
+                    }
+                    s_caps[c][k] = list.ToArray();
+                }
+                var gl = new List<GameObject>();
+                for (int v = 1; v <= 2; v++)
+                {
+                    string n = "BiomeRotGiant" + Colour[c] + v;
+                    var g = PropKit.Still(n, n, 12f, 6f);
+                    if (g != null) gl.Add(g);
+                }
+                s_giants[c] = gl.ToArray();
+            }
+            Recolour.Fn teal = c =>
+            {
+                float l = Mathf.Max(c.r, Mathf.Max(c.g, c.b)) / 255f;
+                return new Color32((byte)(RotScene.GlowLight.r * l), (byte)(RotScene.GlowLight.g * l), (byte)(RotScene.GlowLight.b * l), (byte)(c.a * 0.6f));
+            };
+            for (int v = 1; v <= 3; v++)
+            {
+                var g = PropKit.Glow("BiomeRotGlow" + v, "BiomeRotGlow" + v, teal, 3f, 0.9f);
+                if (g != null) s_glows.Add(g);
+            }
+            for (int v = 1; v <= 3; v++)
+            {
+                var g = PropKit.Breakable("BiomeRotPuff" + v, "BiomeRotPuff" + v, 6f + v * 1.5f, 4f, 1f, Burst);
+                if (g != null) s_puffs.Add(g);
+            }
+
             var d = new BiomeDef
             {
                 id = Id, name = "Rot Gardens", baseEnvironment = "Caves", chance = 0.35f,
-                floor = Recolour.Hsv(0.86f, 0.42f, 0.84f, 0.55f),
-                wall = Recolour.Hsv(0.82f, 0.45f, 0.7f, 0.6f),
-                floorDetail = MossOver,
-                floorNames = new[] { "The Rot Gardens", "Mouldering Halls", "The Spore Beds", "Capwood", "The Soft Rot", "Glowcap Hollow",
-                                     "The Mycelium Deep", "Puffball Fields", "The Damp Below", "Gills and Stalks" },
-                gameProp = n => n.IndexOf("Stalag", StringComparison.OrdinalIgnoreCase) >= 0 ? Recolour.Hsv(0.8f, 0.3f, 1.05f, 0.6f)
-                              : n.IndexOf("Plant", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0
-                                ? Recolour.Hsv(0.47f, 1.2f, 1.15f, 1f) : Recolour.Hsv(0.82f, 0.45f, 0.8f, 0.6f),
-                gamePropShare = 0.3f,
+                // the fallbacks (a floor picture that can't be read, the colour props fade toward): soil
+                floor = Recolour.GradientMap(Recolour.Stop(0f, 26, 23, 21), Recolour.Stop(0.3f, 44, 38, 33),
+                                             Recolour.Stop(0.6f, 60, 52, 43), Recolour.Stop(1f, 80, 70, 56)),
+                // the wall: damp grey-brown stone, its shading kept, moss along its top and foot
+                wall = Recolour.GradientMap(Recolour.Stop(0f, 45, 44, 40), Recolour.Stop(0.1f, 60, 58, 50), Recolour.Stop(0.22f, 76, 73, 61),
+                                            Recolour.Stop(0.36f, 92, 88, 73), Recolour.Stop(0.55f, 98, 94, 78), Recolour.Stop(0.8f, 114, 108, 90)),
+                wallDetail = RotScene.WallMoss,
+                floorScene = RotScene.Paint,
+                plant = RotScene.Place,
+                planOnly = true,
+                floorNames = new[] { "The Rot Gardens", "Mouldering Beds", "The Spore Beds", "Capwood", "The Soft Rot", "Glowcap Hollow",
+                                     "The Mycelium Deep", "Puffball Rows", "The Damp Garden", "Gills and Stalks" },
                 roomSpawned = go => { var r = go.GetComponent<RotRoom>() ?? go.AddComponent<RotRoom>(); r.Reset(); },
             };
-            Add(d.decals, PropKit.Decal("BiomeRotMoss1", "BiomeRotMoss1"), 3f);
-            Add(d.decals, PropKit.Decal("BiomeRotMoss2", "BiomeRotMoss2"), 3f);
-            Add(d.decals, PropKit.Decal("BiomeRotMycelium1", "BiomeRotMycelium1"), 2f);
-            Add(d.decals, PropKit.Decal("BiomeRotMycelium2", "BiomeRotMycelium2"), 2f);
-            for (int i = 1; i <= 3; i++) Add(d.decals, PropKit.Decal("BiomeRotPins" + i, "BiomeRotPins" + i), 1.5f);
-            Add(d.small, PropKit.Still("BiomeRotInkCaps1", "BiomeRotInkCaps1", 8f, 4f), 2f);
-            Add(d.small, PropKit.Still("BiomeRotInkCaps2", "BiomeRotInkCaps2", 6f, 4f), 2f);
-            Add(d.small, PropKit.Breakable("BiomeRotPuffball1", "BiomeRotPuffball1", 12f, 6f, 1f, Burst), 3f);
-            Add(d.small, PropKit.Breakable("BiomeRotPuffball2", "BiomeRotPuffball2", 8f, 4f, 1f, Burst), 2f);
-            Add(d.small, PropKit.Decal("BiomeRotEggSacs1", "BiomeRotEggSacs1"), 1.5f);
-            Add(d.small, PropKit.Decal("BiomeRotEggSacs2", "BiomeRotEggSacs2"), 1.5f);
-            Add(d.large, PropKit.Still("BiomeRotCapParasol", "BiomeRotCapParasol", 10f, 6f), 2f);
-            Add(d.large, PropKit.Still("BiomeRotCapParasolSmall", "BiomeRotCapParasolSmall", 8f, 5f), 2.5f);
-            Add(d.large, PropKit.Breakable("BiomeRotCapBell", "BiomeRotCapBell", 14f, 7f, 1f, Burst), 2.5f);
-            Add(d.large, PropKit.Still("BiomeRotCapShelf", "BiomeRotCapShelf", 18f, 6f), 1.5f);
-            Add(d.large, PropKit.Still("BiomeRotLog1", "BiomeRotLog1", 42f, 8f), 1.5f);
-            Add(d.large, PropKit.Still("BiomeRotLog2", "BiomeRotLog2", 30f, 8f), 1.5f);
-            Add(d.large, PropKit.Still("BiomeRotRoots1", "BiomeRotRoots1", 12f, 6f), 1f);
-            Add(d.large, PropKit.Still("BiomeRotRoots2", "BiomeRotRoots2", 12f, 6f), 1f);
-            Add(d.feature, PropKit.Still("BiomeRotCapParasolBig", "BiomeRotCapParasol", 10f, 6f), 3f);
-            Add(d.feature, PropKit.Breakable("BiomeRotCapBellBig", "BiomeRotCapBell", 14f, 7f, 1f, Burst), 2f);
             Def = d;
             Biomes.Register(d);
             VaultRegistry.Add("Places", "BiomeRot", "Rot Gardens",
-                "Chaos floors. Caves gone to fungus. Puffballs and bell caps burst into spores that daze the hero. Spores drift through fights",
-                "BiomeRotCapParasol");
+                "Chaos floors. An old garden gone to fungus. Puffballs burst into spores that daze the hero. Spores drift through fights",
+                "BiomeRotGiantM1");
         }
 
-        static void Add(List<KeyValuePair<GameObject, float>> into, GameObject p, float w)
+        /// <summary>The prop a plan's plant is drawn with (<paramref name="pick"/> chooses among variants), or null.</summary>
+        internal static GameObject PrefabFor(RotScene.Plant p, int pick)
         {
-            if (p != null) into.Add(new KeyValuePair<GameObject, float>(p, w));
-        }
-
-        /// <summary>Moss creeping over the floor picture: soft-edged patches in two greens, with a few glowing specks.</summary>
-        static void MossOver(Color32[] px, int w, int h, System.Random rng)
-        {
-            int patches = Mathf.Clamp(w * h / 2400, 3, 40);
-            for (int p = 0; p < patches; p++)
+            pick = Mathf.Abs(pick);
+            GameObject[] from = null;
+            switch (p.kind)
             {
-                int cx = rng.Next(w), cy = rng.Next(h);
-                float rx = 6 + rng.Next(18), ry = rx * (0.45f + (float)rng.NextDouble() * 0.3f);
-                var col = rng.Next(3) == 0 ? MossLight : Moss;
-                for (int y = Mathf.Max(0, (int)(cy - ry - 2)); y < Mathf.Min(h, (int)(cy + ry + 3)); y++)
-                    for (int x = Mathf.Max(0, (int)(cx - rx - 2)); x < Mathf.Min(w, (int)(cx + rx + 3)); x++)
-                    {
-                        int i = y * w + x;
-                        if (px[i].a < 200) continue;
-                        float dx = (x - cx) / rx, dy = (y - cy) / ry, e = dx * dx + dy * dy;
-                        // ragged edge: a hash of the pixel decides the rim
-                        float n = ((x * 73856093 ^ y * 19349663 ^ p * 83492791) & 1023) / 1023f;
-                        if (e > 0.75f + n * 0.5f) continue;
-                        float k = e < 0.5f ? 0.8f : 0.55f;
-                        px[i] = Mix(px[i], col, k);
-                    }
-                if (rng.Next(3) == 0)
-                {
-                    int gx = Mathf.Clamp(cx + rng.Next(-4, 5), 0, w - 1), gy = Mathf.Clamp(cy + rng.Next(-2, 3), 0, h - 1);
-                    int gi = gy * w + gx;
-                    if (px[gi].a >= 200) px[gi] = Mix(px[gi], Glow, 0.7f);
-                }
+                case RotScene.PlantKind.Caps:
+                    int k = p.size <= 8.5f ? 0 : p.size <= 12.5f ? 1 : p.size <= 19f ? 2 : 3;
+                    from = s_caps[p.colour & 1] != null ? s_caps[p.colour & 1][k] : null;
+                    break;
+                case RotScene.PlantKind.Giant: from = s_giants[p.colour & 1]; break;
+                case RotScene.PlantKind.Glow: from = s_glows.ToArray(); break;
+                case RotScene.PlantKind.Puff:
+                    if (s_puffs.Count == 0) return null;
+                    return s_puffs[Mathf.Clamp(p.size < 3.7f ? 0 : p.size < 4.3f ? 1 : 2, 0, s_puffs.Count - 1)];
             }
+            return from != null && from.Length > 0 ? from[pick % from.Length] : null;
         }
 
-        static Color32 Mix(Color32 a, Color32 b, float k)
+        /// <summary>Self-test: every prop of the plan was built.</summary>
+        public static void SelfCheck(Action<string> bad)
         {
-            return new Color32((byte)(a.r + (b.r - a.r) * k), (byte)(a.g + (b.g - a.g) * k), (byte)(a.b + (b.b - a.b) * k), a.a);
+            for (int c = 0; c < 2; c++)
+                for (int k = 0; k < 4; k++)
+                    if (s_caps[c] == null || s_caps[c][k] == null || s_caps[c][k].Length == 0) bad("Rot Gardens: no caps " + Colour[c] + SizeClass[k]);
+            for (int c = 0; c < 2; c++) if (s_giants[c] == null || s_giants[c].Length == 0) bad("Rot Gardens: no giant caps " + Colour[c]);
+            if (s_glows.Count < 3) bad("Rot Gardens: glowing clumps missing");
+            if (s_puffs.Count < 3) bad("Rot Gardens: puffballs missing");
+            if (Burst == null || Cloud == null || Drift == null) bad("Rot Gardens: spore effects missing");
         }
 
         /// <summary>Spores: is the hero inside this ellipse (centred a little above the effect's feet)?</summary>

@@ -1,19 +1,22 @@
-"""Rot Gardens as one designed scene (third pass, after the owner's notes of 2026-11-16: "it needs to be a newly
-designed intentionally thought out and put together scene").
+"""Rot Gardens as one designed scene, fourth pass (2026-12-19, after the owner called the third "a little...
+lackluster").
 
-The idea: an old underground kitchen garden the dungeon swallowed. Flagstone paths, raised beds of dark loam edged
-with cobbles, roots coming down the walls and across the floor into the beds, fungus grown out of the beds instead of
-vegetables, and the only light in the room coming off the small glowing caps.
+The place: an old underground kitchen garden the dungeon swallowed. Paved paths cross it; between them the ground has
+gone back to dark soil and moss; raised beds edged in cobbles hold fungus where the vegetables were; giant caps have
+grown up against the walls like trees; roots come down the wall and run into the beds; pale threads of mycelium join
+the beds under the soil; the only light is the glowing caps, and it pools on the ground round them.
 
-What keeps it one scene, taken from the base game's rooms (see build/study):
-  - one palette for everything: the floor, the wall, every prop and the light are drawn from the same few ramps
-    (PAL below), so nothing carries colours of its own from somewhere else;
-  - the room's identity is in the floor and wall themselves (the way the Crypt has rugs and the Mines have tracks):
-    here the paths, beds and roots are painted into the room's own floor shape;
-  - props are small, low contrast, three or four tones, edged in a dark tone of their own colour, standing on a soft
-    shadow, and they grow out of the beds in groups that belong together, never one by one across the floor;
-  - the middle of the room is path, open to walk and fight on;
-  - light comes from things in the room (the glowing caps), with the rest of the room in shade.
+What the third pass lacked, and what this one adds:
+  - structure: paths you can read at a glance (the way the Mines have tracks and the Crypt has rugs), soil and moss
+    between them, so the room has a shape instead of one even field of flagstones;
+  - something big: giant caps against the back wall, taller than the hero, as the room's landmarks;
+  - light: each glowing clump lights the ground round it (painted into the floor, plus the game's own light sprite
+    over it), and the room's edges sit in shade, so the beds read as lit islands;
+  - a wall that belongs: moss hanging from its top, roots and bracket fungus on it, damp at its foot.
+
+Everything here is drawn the way the mod will draw it in the game (the floor painter is ported to C# in
+src/CrawlFurther/Chaos/RotFloor.cs; the props are the sheets tools/sprites/biome_rot.py makes), and the light is the
+game's own: no darkness layer the game doesn't have.
 
 Concept tool: nothing it makes ships. Needs the dump (build/dump/all).
     python3 tools/concepts/rot_scene.py  -> build/rot_scene/*.png
@@ -25,12 +28,9 @@ import sys
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage
-from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import detail as D  # noqa: E402
 import ingame as G  # noqa: E402
 import paint as P  # noqa: E402
 from paint import Mat, Sculpt  # noqa: E402
@@ -39,48 +39,356 @@ OUT = os.path.join(G.ROOT, "build", "rot_scene")
 
 # ------------------------------------------------------------------ the palette: every colour in the room
 PAL = {
-    "stone": [(76, 76, 64), (91, 90, 75), (105, 103, 86), (118, 115, 96), (131, 127, 106)],
-    "loam": [(46, 37, 33), (58, 46, 39), (70, 56, 46), (84, 67, 53)],
-    "cobble": [(82, 80, 68), (106, 103, 86), (126, 122, 101), (144, 139, 115)],
-    "moss": [(62, 68, 46), (76, 84, 54), (91, 99, 62), (108, 114, 72)],
-    "root": [(52, 40, 36), (74, 58, 46), (96, 76, 58)],
-    "wall": [(32, 31, 29), (48, 47, 42), (63, 62, 53), (79, 77, 64), (95, 92, 76)],
-    "mauve": [(70, 52, 60), (94, 70, 78), (118, 90, 96), (140, 110, 112)],
-    "ochre": [(84, 64, 44), (110, 86, 56), (136, 108, 70), (158, 128, 86)],
-    "stem": [(84, 76, 70), (110, 102, 90), (136, 128, 112), (158, 150, 130)],
-    "puff": [(86, 74, 56), (110, 96, 70), (134, 118, 86), (154, 138, 102)],
-    "glow": [(92, 132, 112), (130, 182, 150), (176, 222, 186), (214, 244, 210)],
+    "soil": [(34, 30, 28), (44, 38, 33), (55, 47, 39), (66, 57, 46)],
+    "path": [(78, 75, 66), (94, 90, 78), (110, 105, 90), (126, 120, 102), (142, 135, 114)],
+    "kerb": [(60, 57, 50), (88, 84, 72), (120, 114, 97), (146, 139, 117)],
+    "loam": [(40, 32, 29), (52, 41, 35), (64, 51, 42), (78, 62, 49)],
+    "cobble": [(72, 70, 61), (98, 95, 80), (122, 117, 98), (142, 136, 113)],
+    "moss": [(50, 58, 40), (64, 74, 47), (80, 91, 56), (98, 108, 66)],
+    "root": [(46, 36, 33), (68, 53, 43), (92, 73, 56)],
+    "thread": [(118, 116, 104), (150, 148, 132)],
+    "wall": [(30, 29, 28), (45, 44, 40), (60, 58, 50), (76, 73, 61), (92, 88, 73)],
+    "mauve": [(66, 48, 58), (92, 66, 76), (118, 88, 96), (144, 112, 114), (168, 136, 132)],
+    "ochre": [(80, 60, 42), (108, 83, 54), (136, 106, 68), (160, 128, 84), (180, 150, 104)],
+    "stem": [(80, 72, 66), (106, 98, 86), (132, 124, 108), (156, 148, 128)],
+    # puffballs share the spores' sickly yellow-green: the thing that bursts looks like what it holds
+    "puff": [(88, 86, 52), (114, 112, 66), (142, 140, 84), (168, 164, 102)],
+    "glow": [(86, 128, 110), (122, 178, 148), (168, 220, 184), (210, 244, 212)],
 }
-GLOW_LIGHT = (150, 220, 180)
+GLOW_LIGHT = (120, 226, 186)
 
 
 def mat(name, **kw):
-    """A sculpt material on one of the palette's ramps, low contrast like the game's props."""
     kw.setdefault("dither", 0.35)
-    kw.setdefault("ambient", 0.34)
-    kw.setdefault("diffuse", 0.72)
+    kw.setdefault("ambient", 0.3)
+    kw.setdefault("diffuse", 0.8)
     return Mat(tones=PAL[name], **kw)
 
 
-def done(sc, foot, sw, sh=None):
-    im, em = sc.render()
-    im, em = P.trim(im, em)
-    return im, em, foot, P.shadow(sw, sh, alpha=90, colour=(14, 12, 12))
+# ------------------------------------------------------------------ small, portable field helpers (the C# port does the same)
+def hash01(ix, iy, seed):
+    h = (ix * 374761393 + iy * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
 
 
-# ------------------------------------------------------------------ props, all from PAL
-def tufted(made, seed, spread):
-    """Moss tufts round a prop's foot, drawn as pixels (one to three tall, darker at the root)."""
-    im, em, foot, sh = made
+def vnoise(W, H, scale, seed):
+    """Value noise on a lattice of `scale` pixels, smoothstepped: an H x W array in 0..1."""
+    xs, ys = np.arange(W) / scale, np.arange(H) / scale
+    ix, iy = np.floor(xs).astype(int), np.floor(ys).astype(int)
+    tx, ty = xs - ix, ys - iy
+    tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+    gw, gh = ix.max() + 2, iy.max() + 2
+    lat = np.array([[hash01(x, y, seed) for x in range(gw)] for y in range(gh)])
+    a = lat[iy][:, ix]
+    b = lat[iy][:, ix + 1]
+    c = lat[iy + 1][:, ix]
+    d = lat[iy + 1][:, ix + 1]
+    top = a + (b - a) * tx[None, :]
+    bot = c + (d - c) * tx[None, :]
+    return top + (bot - top) * ty[:, None]
+
+
+def fbm(W, H, scale, seed, oct=3):
+    out = np.zeros((H, W))
+    amp, tot = 1.0, 0.0
+    for o in range(oct):
+        out += vnoise(W, H, max(1.0, scale / (2 ** o)), seed + o * 101) * amp
+        tot += amp
+        amp *= 0.5
+    return out / tot
+
+
+def chamfer(mask):
+    """Distance (3-4 chamfer, in pixels) from each pixel to the nearest pixel NOT in mask."""
+    H, W = mask.shape
+    INF = 10 ** 6
+    d = np.where(mask, INF, 0).astype(np.int64)
+    for y in range(H):
+        for x in range(W):
+            if d[y, x] == 0:
+                continue
+            v = d[y, x]
+            if x > 0: v = min(v, d[y, x - 1] + 3)
+            if y > 0:
+                v = min(v, d[y - 1, x] + 3)
+                if x > 0: v = min(v, d[y - 1, x - 1] + 4)
+                if x < W - 1: v = min(v, d[y - 1, x + 1] + 4)
+            d[y, x] = v
+    for y in range(H - 1, -1, -1):
+        for x in range(W - 1, -1, -1):
+            v = d[y, x]
+            if x < W - 1: v = min(v, d[y, x + 1] + 3)
+            if y < H - 1:
+                v = min(v, d[y + 1, x] + 3)
+                if x < W - 1: v = min(v, d[y + 1, x + 1] + 4)
+                if x > 0: v = min(v, d[y + 1, x - 1] + 4)
+            d[y, x] = v
+    return d / 3.0
+
+
+def ramp_pick(ramp, v):
+    k = np.clip(np.round(v * (len(ramp) - 1)), 0, len(ramp) - 1).astype(int)
+    return np.array(ramp, float)[k]
+
+
+# ------------------------------------------------------------------ the plan: where paths, beds, giants and lights go
+class Plan:
+    pass
+
+
+def make_plan(m, seed, doors=()):
+    """Everything placed, in picture coordinates (x right, y down from the back wall). `doors`: (x, y) of each door
+    on the floor's edge, if known (the game knows; the preview doesn't, so it gets a cross)."""
+    H, W = m.shape
+    rnd = random.Random(seed)
+    big = W > 260
+    p = Plan()
+    p.W, p.H, p.big, p.seed = W, H, big, seed
+    ys = np.where(m.any(axis=1))[0]
+    xs = np.where(m.any(axis=0))[0]
+    top, bot, left, right = ys.min(), ys.max(), xs.min(), xs.max()
+    p.top, p.bot, p.left, p.right = top, bot, left, right
+    # paths: one across the room, one from the back wall's foot to the front; big rooms ring a middle bed
+    ymid = top + (bot - top) * (0.58 if big else 0.6)
+    xmid = left + (right - left) * 0.5 + rnd.uniform(-6, 6)
+    p.hw = 10 if big else 8.5
+    p.segs = [((left - 4, ymid), (right + 4, ymid)), ((xmid, top - 4), (xmid, bot + 4))]
+    for (dx, dy) in doors:
+        p.segs.append(((dx, dy), (xmid, ymid)))
+    p.ring = None
+    if big and (bot - top) > 110:
+        p.ring = (xmid, ymid, 46, 24)
+    # beds: in the soil between the paths
+    p.beds = []
+    def bed(cx, cy, rx, ry, kind):
+        p.beds.append((cx, cy, rx, ry, kind))
+    back = top + 13
+    bed(left + (right - left) * 0.2 + rnd.uniform(-5, 5), back + rnd.uniform(0, 2), rnd.uniform(20, 26), rnd.uniform(8.5, 10), "back")
+    bed(left + (right - left) * 0.8 + rnd.uniform(-5, 5), back + rnd.uniform(0, 2), rnd.uniform(20, 26), rnd.uniform(8.5, 10), "back")
+    fronty = bot - 15
+    if big:
+        bed(left + (right - left) * 0.37, back - 1, rnd.uniform(13, 16), 7, "back")
+        bed(left + (right - left) * 0.63, back - 1, rnd.uniform(13, 16), 7, "back")
+        bed(left + (right - left) * 0.16, fronty, rnd.uniform(18, 22), rnd.uniform(8, 9), "front")
+        bed(left + (right - left) * 0.84, fronty, rnd.uniform(18, 22), rnd.uniform(8, 9), "front")
+        if p.ring:
+            bed(xmid, ymid, 24, 11, "centre")
+    else:
+        side = rnd.choice([0.16, 0.84])
+        bed(left + (right - left) * side, fronty, rnd.uniform(17, 21), rnd.uniform(7.5, 9), "front")
+    # giant caps: against the back wall, in the corners the beds leave
+    p.giants = []
+    corners = [left + (right - left) * 0.08, right - (right - left) * 0.08]
+    for i, gx in enumerate(corners):
+        if not big and rnd.random() < 0.5 and i == 1 and len(p.giants) == 1:
+            continue
+        p.giants.append((gx + rnd.uniform(-3, 3), top + 7 + rnd.uniform(0, 3), rnd.choice(["mauve", "ochre"])))
+    if big:
+        p.giants.append((xmid + rnd.choice([-1, 1]) * rnd.uniform(28, 40), top + 6, rnd.choice(["mauve", "ochre"])))
+    # what grows in each bed, and the glowing clumps that light it
+    p.plants, p.glows = [], []
+    plans = ["tall", "puffs", "low"]
+    last = None
+    colours = ["mauve", "ochre"]
+    for i, (bx, by, RX, RY, kind) in enumerate(p.beds):
+        plan = "centre" if kind == "centre" else rnd.choice([q for q in plans if q != last])
+        last = plan
+        c1, c2 = colours[i % 2], colours[(i + 1) % 2]
+        side = rnd.choice([-1, 1])
+        k = 1.0 if kind != "front" else 0.8
+        if plan in ("tall", "centre"):
+            p.plants.append(("caps", bx + rnd.uniform(-RX, RX) * 0.15, by - RY * 0.25, c1, int((22 if plan == "centre" else rnd.randint(14, 18)) * k), 5))
+            p.plants.append(("caps", bx - side * RX * 0.45, by + RY * 0.05, c2, rnd.randint(6, 8), rnd.randint(2, 3)))
+            p.plants.append(("puff", bx + side * RX * 0.2, by + RY * 0.45, rnd.uniform(3.4, 4.2)))
+        elif plan == "puffs":
+            p.plants.append(("caps", bx - side * RX * 0.35, by - RY * 0.3, c1, int(rnd.randint(9, 11) * k), 3))
+            for j in range(3 if kind == "back" else 2):
+                p.plants.append(("puff", bx + side * RX * (0.05 + 0.25 * j) + rnd.uniform(-2, 2), by + RY * rnd.uniform(-0.2, 0.4), rnd.uniform(3.0, 4.6)))
+        else:
+            for j in range(3 if kind == "back" else 2):
+                p.plants.append(("caps", bx + (j - 1) * RX * 0.5 + rnd.uniform(-3, 3), by + RY * rnd.uniform(-0.35, 0.2), colours[(i + j) % 2], rnd.randint(7, 10), rnd.randint(2, 4)))
+        for sd in ((side, -side) if kind == "centre" else (side,)):
+            gx, gy = bx + sd * RX * 0.66, by + rnd.uniform(-RY * 0.2, RY * 0.2)
+            p.plants.append(("glow", gx, gy))
+            p.glows.append((gx, gy))
+    return p
+
+
+# ------------------------------------------------------------------ the floor
+def paint_floor(m, p):
+    """The floor picture from its shape (mask) and the plan: soil and moss, paved paths with a kerb, beds of loam
+    with cobble rims, mycelium threads, roots from the back wall, the glow's light, shade at the edges."""
+    H, W = m.shape
+    seed = p.seed
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    # ---- ground: dark soil, moss patches
+    n1 = fbm(W, H, 18, seed + 1)
+    n2 = fbm(W, H, 5, seed + 2, 2)
+    soil = 0.35 + (n1 - 0.5) * 0.5 + (n2 - 0.5) * 0.45
+    col = ramp_pick(PAL["soil"], np.clip(soil, 0, 1))
+    mossy = (n1 + (n2 - 0.5) * 0.6) > 0.62
+    mv = np.clip(0.18 + (n2 - 0.5) * 1.0 + (fbm(W, H, 2.5, seed + 3, 1) - 0.5) * 0.6, 0, 1)
+    col[mossy] = ramp_pick(PAL["moss"], mv[mossy])
+    litter = (vnoise(W, H, 1.0, seed + 4) > 0.94) & ~mossy
+    col[litter] = ramp_pick(PAL["root"], np.full(litter.sum(), 0.6))
+    # ---- paths: distance to the path skeleton, with a ragged edge
+    dpath = np.full((H, W), 1e9)
+    for (a, b) in p.segs:
+        ax, ay = a; bx, by = b
+        vx, vy = bx - ax, by - ay
+        L2 = vx * vx + vy * vy or 1
+        t = np.clip(((xx - ax) * vx + (yy - ay) * vy) / L2, 0, 1)
+        d = np.hypot(xx - (ax + t * vx), (yy - (ay + t * vy)) * 1.4)
+        dpath = np.minimum(dpath, d)
+    if p.ring:
+        cx, cy, rx, ry = p.ring
+        e = np.hypot((xx - cx) / rx, (yy - cy) / ry)
+        dpath = np.minimum(dpath, np.where(e < 1, 0, (e - 1) * (rx + ry) * 0.45))   # a paved plaza
+    edge = (vnoise(W, H, 4, seed + 5) - 0.5) * 4.0
+    path = (dpath < p.hw + edge) & m
+    # flagstones: jittered rows (wider than deep), nearest and second-nearest seed per pixel
+    rnd = random.Random(seed + 6)
+    cw, ch = 12.0, 7.5
+    seeds = {}
+    for gy in range(-1, int(H / ch) + 2):
+        for gx in range(-1, int(W / cw) + 2):
+            off = (gy % 2) * cw / 2
+            seeds[(gx, gy)] = (gx * cw + off + rnd.uniform(-3.5, 3.5), gy * ch + rnd.uniform(-2, 2), rnd.gauss(0, 1))
+    d1 = np.full((H, W), 1e9); d2 = np.full((H, W), 1e9); tone = np.zeros((H, W))
+    for (gx, gy), (sx, sy, st) in seeds.items():
+        x0, x1 = int(max(0, sx - cw * 2)), int(min(W, sx + cw * 2 + 1))
+        y0, y1 = int(max(0, sy - ch * 2)), int(min(H, sy + ch * 2 + 1))
+        if x0 >= x1 or y0 >= y1:
+            continue
+        d = np.hypot(xx[y0:y1, x0:x1] + 0.5 - sx, (yy[y0:y1, x0:x1] + 0.5 - sy) * 1.5)
+        a1, a2, at = d1[y0:y1, x0:x1], d2[y0:y1, x0:x1], tone[y0:y1, x0:x1]
+        closer = d < a1
+        a2[:] = np.where(closer, a1, np.minimum(a2, d))
+        at[:] = np.where(closer, st, at)
+        a1[:] = np.where(closer, d, a1)
+    joint = (d2 - d1) < 1.05
+    worn = vnoise(W, H, 6, seed + 7) > 0.15
+    joint &= worn
+    mott = fbm(W, H, 4, seed + 8, 2)
+    v = 0.52 + tone * 0.11 + (mott - 0.5) * 0.25
+    v = v + np.where(np.roll(joint, 1, 0), 0.08, 0)          # the edge below a joint catches the light
+    pc = ramp_pick(PAL["path"], np.clip(v, 0, 1))
+    pc[joint] = np.array(PAL["path"][0], float) * 0.82
+    col[path] = pc[path]
+    # the kerb: a line of edging stones round the path, lit on top, a dark face toward the soil below it
+    dp = chamfer(path)          # distance inside the path to its edge
+    kerb = path & (dp <= 1.5)
+    kv = np.where(((xx.astype(int) // 3 + yy.astype(int) // 2) % 2) == 0, 0.7, 0.55)
+    col[kerb] = ramp_pick(PAL["kerb"], kv[kerb])
+    below = np.zeros_like(path); below[1:, :] = path[:-1, :] & ~path[1:, :]
+    col[below & m] = np.array(PAL["kerb"][0], float)
+    # moss creeping in from the soil onto the path's edge stones and joints
+    creep = path & (dp < 4) & (vnoise(W, H, 2, seed + 9) > 0.62)
+    col[creep] = ramp_pick(PAL["moss"], np.full(creep.sum(), 0.45))
+    # ---- beds
+    bedm = np.zeros((H, W), bool)
+    for (bx, by, RX, RY, kind) in p.beds:
+        e = ((xx + 0.5 - bx) / RX) ** 2 + ((yy + 0.5 - by) / RY) ** 2 + (vnoise(W, H, 3, seed + int(bx)) - 0.5) * 0.25
+        bedm |= (e < 1) & m
+    clod = vnoise(W, H, 1.3, seed + 10)
+    clv = 0.45 + (clod - 0.5) * 0.7 + (clod - np.roll(np.roll(clod, 1, 0), 1, 1)) * 0.6
+    col[bedm] = ramp_pick(PAL["loam"], np.clip(clv[bedm], 0, 1))
+    ring = np.zeros_like(bedm)
+    for k in range(2):
+        g = ring | bedm
+        grown = g.copy()
+        grown[1:, :] |= g[:-1, :]; grown[:-1, :] |= g[1:, :]; grown[:, 1:] |= g[:, :-1]; grown[:, :-1] |= g[:, 1:]
+        ring = grown & ~bedm & m
+    inner = np.zeros_like(ring)
+    inner[1:, :] |= bedm[:-1, :]; inner[:-1, :] |= bedm[1:, :]; inner[:, 1:] |= bedm[:, :-1]; inner[:, :-1] |= bedm[:, 1:]
+    inner &= ring
+    cv = np.where(inner, 0.8, 0.5) + np.where(((xx.astype(int) + yy.astype(int) // 2 * 2) // 3) % 2 == 0, 0.08, -0.06)
+    col[ring] = ramp_pick(PAL["cobble"], np.clip(cv[ring], 0, 1))
+    gap = ring & (((xx.astype(int) + (yy.astype(int) // 2) * 2) % 4) == 0) & (vnoise(W, H, 1, seed + 11) < 0.6)
+    col[gap] = np.array(PAL["cobble"][0], float)
+    face = np.zeros_like(ring); face[1:, :] = ring[:-1, :] & ~ring[1:, :] & ~bedm[1:, :]
+    col[face & m] = np.array(PAL["soil"][0], float)
+    # ---- mycelium: pale threads wandering through the soil from bed to bed
+    rnd = random.Random(seed + 12)
+    for (bx, by, RX, RY, kind) in p.beds:
+        for t in range(2):
+            x, y = bx + rnd.uniform(-RX, RX) * 0.8, by + RY * rnd.choice([-1, 1])
+            a = rnd.uniform(0, math.pi * 2)
+            for s in range(rnd.randint(18, 36)):
+                a += rnd.uniform(-0.5, 0.5)
+                x += math.cos(a); y += math.sin(a) * 0.6
+                xi, yi = int(x), int(y)
+                if 0 <= xi < W and 0 <= yi < H and m[yi, xi] and not path[yi, xi] and not bedm[yi, xi] and not ring[yi, xi]:
+                    col[yi, xi] = col[yi, xi] * 0.5 + np.array(PAL["thread"][s % 2], float) * 0.5
+    # ---- roots from the back wall into the back beds
+    for (bx, by, RX, RY, kind) in p.beds:
+        if kind != "back":
+            continue
+        for r in range(rnd.randint(2, 3)):
+            x, y = bx + rnd.uniform(-RX, RX) * 0.8, float(p.top)
+            dx = rnd.uniform(-0.4, 0.4)
+            for s in range(int(by - p.top + 2)):
+                xi, yi = int(round(x)), int(round(y))
+                if 0 <= xi < W and 0 <= yi < H and m[yi, xi] and not bedm[yi, xi]:
+                    col[yi, xi] = PAL["root"][1]
+                    if yi - 1 >= 0 and not bedm[yi - 1, xi]: col[yi - 1, xi] = PAL["root"][2]
+                    if yi + 1 < H and not bedm[yi + 1, xi]: col[yi + 1, xi] = PAL["root"][0]
+                y += 0.8
+                x += dx + rnd.uniform(-0.5, 0.5)
+    # ---- the glow's light on the ground, and spore dust round it
+    for (gx, gy) in p.glows:
+        d = np.hypot(xx - gx, (yy - gy) * 1.6)
+        k = np.clip(1 - d / 34.0, 0, 1) ** 1.6 * 0.42
+        col = col + (np.array(GLOW_LIGHT, float)[None, None, :] - col) * k[..., None] * 0.55
+        speck = (d < 22) & (vnoise(W, H, 1, seed + int(gx * 7)) > 0.965) & m
+        col[speck] = col[speck] * 0.4 + np.array(PAL["glow"][2], float) * 0.6
+    # ---- shade: the floor darkens toward its edges, most under the back wall
+    de = chamfer(m)
+    shade = np.clip(1 - de / 12.0, 0, 1) ** 1.5 * 0.35 + np.clip(1 - (yy - p.top) / 22.0, 0, 1) ** 1.4 * 0.3
+    col = col * (1 - shade[..., None])
+    out = np.zeros((H, W, 4), np.uint8)
+    out[..., :3] = np.clip(col, 0, 255).astype(np.uint8)
+    out[..., 3] = np.where(m, 255, 0)
+    return Image.fromarray(out, "RGBA"), path | bedm | ring
+
+
+# ------------------------------------------------------------------ the wall
+def wall_fn(top_y, seed):
+    """Moss hanging from the wall's top edge in ragged drips, moss and damp at its foot, a few glowing specks.
+    (In the game this runs on each wall frame, by its own rows.)"""
+    def fn(x, y, c, span):
+        b, t = span
+        fromtop = t - y
+        frombot = y - b
+        r = hash01(int(x), 0, seed)
+        drip = 3 + int(r * 7) if (int(x) % 5) else 2 + int(r * 3)
+        h = hash01(int(x), int(y), seed + 1)
+        if fromtop < drip:
+            k = 3 if fromtop < 2 else 2 if fromtop < drip - 1 else 1
+            if fromtop == drip - 1 and h < 0.5:
+                return None
+            return PAL["moss"][k]
+        if frombot < 3 + int(hash01(int(x) // 3, 1, seed) * 4):
+            return PAL["moss"][1 if h < 0.6 else 0]
+        if h > 0.996:
+            return PAL["glow"][2]
+        return None
+    return fn
+
+
+def wall_recolour():
+    W_ = PAL["wall"]
+    stops = [(0.0, W_[1]), (0.1, W_[2]), (0.22, W_[3]), (0.36, W_[4]), (0.55, (98, 94, 78)), (0.8, (114, 108, 90))]
+    return G.remap(G.gradient_map(stops))
+
+
+# ------------------------------------------------------------------ props (the same art tools/sprites/biome_rot.py ships)
+def tufted(im, seed, spread):
     rnd = random.Random(seed * 13 + 1)
-    pad = 3
     W = max(im.width, int(spread * 2) + 4)
     out = Image.new("RGBA", (W, im.height + 1), (0, 0, 0, 0))
     out.alpha_composite(im, ((W - im.width) // 2, 0))
-    if em is not None:
-        e2 = Image.new("RGBA", out.size, (0, 0, 0, 0))
-        e2.alpha_composite(em, ((W - im.width) // 2, 0))
-        em = e2
     px = out.load()
     M = PAL["moss"]
     for i in range(int(spread * 1.6)):
@@ -91,11 +399,10 @@ def tufted(made, seed, spread):
             y = base - k
             if 0 <= x < W and y >= 0:
                 px[x, y] = M[min(3, k + 1 + (1 if rnd.random() < 0.3 else 0))] + (255,)
-    return out, em, foot, sh
+    return out
 
 
-def cap_into(sc, x, base, h, w, colour, kind="dome", lean=0.0, glow=False):
-    """One mushroom sculpted into sc: a stem from base up h, a cap w across."""
+def cap_into(sc, x, base, h, w, colour, kind="dome", lean=0.0, glow=False, spots=False):
     nz = P.Noise(int(x * 97 + base * 13 + h * 7))
     stem = mat("stem", ambient=0.2, diffuse=0.95, dither=0.25,
                tex=lambda px, py: (nz.v(px * 3.0, py * 0.5, 1.0) - 0.5) * 2, tex_amp=0.16)
@@ -103,45 +410,90 @@ def cap_into(sc, x, base, h, w, colour, kind="dome", lean=0.0, glow=False):
     sc.lathe(lambda y: x + lean * (y - base) / max(1, h), base, base + h, lambda y: sr * (1.15 - 0.25 * (y - base) / max(1, h)), 0, stem)
     cx = x + lean
     top = base + h
-    cm = mat(colour, emit=(lambda px, py, t: 0.9) if glow else None, ambient=0.24, diffuse=0.9, dither=0.45,
-             tex=lambda px, py: (nz.fbm(px, py, 2.2) - 0.5) * 2, tex_amp=0.22)
+    cm = mat(colour, emit=(lambda px, py, t: 0.9) if glow else None, ambient=0.22, diffuse=0.95, dither=0.45,
+             tex=lambda px, py: (nz.fbm(px, py, 2.2) - 0.5) * 2, tex_amp=0.24)
     if kind == "dome":
         sc.ellipsoid(cx, top, 1.5, w / 2, w * 0.36, w * 0.4, cm, clip=lambda px, py: py >= top - 0.6)
     elif kind == "bell":
         sc.ellipsoid(cx, top - w * 0.1, 1.5, w / 2.4, w * 0.5, w * 0.4, cm, clip=lambda px, py: py >= top - w * 0.25)
-    else:  # flat parasol
+    else:
         sc.ellipsoid(cx, top, 1.5, w / 2, w * 0.2, w * 0.4, cm, clip=lambda px, py: py >= top - 0.4)
-    # the gill line under the cap, one tone down from the stem's shade
     sc.disc(cx, top - 0.3, w / 2 - 0.6, 0.7, 1.0, mat(colour, flat=0.05), nrm=(0, -1, 0.2))
+    if spots:
+        rnd = random.Random(int(x * 31 + h))
+        for i in range(int(w / 3)):
+            a = rnd.uniform(0.3, math.pi - 0.3)
+            sc.pixel(cx + math.cos(a) * w * 0.32, top + math.sin(a) * w * 0.22, 3.5, mat(colour, flat=1.0))
 
 
 def cap_cluster(seed, colour="mauve", big=14, n=4):
-    """A clump of caps that grow together: the tallest at the back, smaller ones round its foot, moss at the base."""
     rnd = random.Random(seed)
     W = big * 2 + 10
     sc = Sculpt(W, big + 10, seed)
     cx = W / 2
     kinds = ["dome", "bell", "flat"]
-    # back to front, tallest first
     parts = [(cx + rnd.uniform(-2, 2), 2, big, big * 0.85, rnd.choice(kinds), rnd.uniform(-1.5, 1.5))]
     for i in range(n - 1):
         h = big * rnd.uniform(0.35, 0.65)
         parts.append((cx + rnd.choice([-1, 1]) * rnd.uniform(4, big * 0.7), 1, h, h * rnd.uniform(0.8, 1.05),
                       rnd.choice(kinds), rnd.uniform(-1.5, 1.5)))
     for (x, b, h, w, k, ln) in parts:
-        cap_into(sc, x, b, h, w, colour, k, ln)
-    return tufted(done(sc, (big * 0.45, 3), int(big * 1.6), 5), seed, big * 0.8)
+        cap_into(sc, x, b, h, w, colour, k, ln, spots=h > 10)
+    im, em = sc.render()
+    im, em = P.trim(im, em)
+    return tufted(im, seed, big * 0.8)
 
 
-def glow_caps(seed, n=5):
-    """Small pale caps that give off light: the room's lamps."""
+def giant_cap(seed, colour="mauve"):
+    """A cap grown as tall as a tree against the wall: a thick stem that flares into roots at its foot, a wide
+    parasol cap with gills under it and pale scales on top, a second smaller cap off its side."""
+    rnd = random.Random(seed)
+    H = rnd.randint(36, 42)
+    W = 50
+    sc = Sculpt(W, H + 6, seed)
+    cx = W / 2 + rnd.uniform(-2, 2)
+    lean = rnd.uniform(-3, 3)
+    nz = P.Noise(seed)
+    stem = mat("stem", ambient=0.18, diffuse=1.0, dither=0.3,
+               tex=lambda px, py: (nz.v(px * 2.5, py * 0.35, 1.0) - 0.5) * 2, tex_amp=0.2)
+    hs = H - 12
+    sc.lathe(lambda y: cx + lean * (y / hs) ** 1.5, 0, hs, lambda y: 3.2 + 2.6 * max(0, 1 - y / 7) ** 2 - 0.6 * (y / hs), 0, stem)
+    # roots at the foot
+    for s in (-1, 1):
+        sc.line([(cx + s * 2, 3), (cx + s * 6, 1.2), (cx + s * 9, 0.5)], 1.3, 1, stem)
+    top = hs
+    ccx = cx + lean
+    w = rnd.uniform(30, 38)
+    cm = mat(colour, ambient=0.2, diffuse=1.0, dither=0.45, tex=lambda px, py: (nz.fbm(px, py, 3) - 0.5) * 2, tex_amp=0.22)
+    sc.ellipsoid(ccx, top, 2, w / 2, 8.5, w * 0.35, cm, clip=lambda px, py: py >= top - 0.5)
+    sc.disc(ccx, top - 0.4, w / 2 - 1, 1.4, 1.5, mat(colour, flat=0.08), nrm=(0, -1, 0.2))
+    gm = mat("stem", flat=0.15)
+    for gx in range(int(ccx - w / 2 + 3), int(ccx + w / 2 - 2), 3):
+        sc.pixel(gx, top - 1, 2.2, gm)
+    sr = random.Random(seed + 1)
+    for i in range(14):
+        a = sr.uniform(0.25, math.pi - 0.25)
+        rr = sr.uniform(0.35, 0.9)
+        sc.pixel(ccx + math.cos(a) * w * 0.5 * rr, top + math.sin(a) * 8 * rr, 4, mat(colour, flat=1.0))
+    # a smaller cap growing off the stem
+    sy = hs * rnd.uniform(0.4, 0.55)
+    side = rnd.choice([-1, 1])
+    sc.line([(cx + side * 2, sy), (cx + side * 7, sy + 3)], 1.1, 2, stem)
+    cap_into(sc, cx + side * 8, sy + 3, 2, 9, colour, "dome", 0)
+    im, em = sc.render()
+    im, em = P.trim(im, em)
+    return tufted(im, seed, 12)
+
+
+def glow_caps(seed, frame=0, n=5):
     rnd = random.Random(seed)
     sc = Sculpt(18, 10, seed)
     for i in range(n):
         h = rnd.uniform(2.5, 5.5)
         cap_into(sc, 9 + rnd.uniform(-6, 6), 1, h, rnd.uniform(2.6, 4.0), "glow", rnd.choice(["dome", "bell"]),
                  rnd.uniform(-0.8, 0.8), glow=True)
-    return done(sc, (4, 2), 14, 4)
+    im, em = sc.render()
+    return im, em
 
 
 def puffball(seed, r=4.2):
@@ -151,377 +503,76 @@ def puffball(seed, r=4.2):
     cx = sc.w / 2
     tex = lambda x, y: (n.v(x, y, 1.6) - 0.5) * 2
     sc.ellipsoid(cx, r * 0.85 + 0.5, 0, r, r * 0.85, r, mat("puff", tex=tex, tex_amp=0.22))
-    for i in range(int(r * 2)):                             # the warty skin
+    for i in range(int(r * 2)):
         a = rnd.uniform(0, math.pi * 2)
         sc.pixel(cx + math.cos(a) * r * 0.55, r * 0.85 + 0.5 + math.sin(a) * r * 0.45, r + 1, mat("puff", flat=0.0))
-    sc.ellipsoid(cx, r * 1.7 + 0.5, 0.5, 1.0, 0.8, 0.6, mat("puff"))  # the pore on top
-    return tufted(done(sc, (r * 0.8, 2), int(r * 2.2), 4), seed, r * 1.1)
-
-
-def planter(seed):
-    """A broken stone urn from when this was a garden, caps growing out of it."""
-    rnd = random.Random(seed)
-    sc = Sculpt(20, 24, seed)
-    stone = mat("stone", ambient=0.4)
-    prof = lambda y: 3.6 + 2.6 * math.sin(min(1.0, y / 8.0) * math.pi * 0.9)
-    sc.lathe(lambda y: 10, 0, 8, prof, 0, stone)
-    sc.lathe(lambda y: 10, 8, 9.6, lambda y: 5.6, 0, mat("cobble", ambient=0.45))       # the lip
-    sc.disc(10, 9.4, 4.4, 1.3, 0.8, mat("loam", flat=0.1), nrm=(0, 1, 0.5))           # dark mouth
-    sc.disc(13.6, 6.5, 0.6, 2.2, 6.5, mat("stone", flat=0.0), nrm=(0, 0, 1))            # a crack down its side
-    cap_into(sc, 8.5, 9.4, 7, 7, "ochre", "dome", -0.6)
-    cap_into(sc, 12.2, 9.4, 4, 5, "ochre", "flat", 0.6)
-    return tufted(done(sc, (6, 3), 16, 5), seed, 7)
-
-
-def wall_shelf(seed, colour="ochre"):
-    """Bracket fungus stepping up the wall."""
-    rnd = random.Random(seed)
-    sc = Sculpt(12, 12, seed)
-    y = 2
-    for i in range(rnd.randint(2, 3)):
-        w = rnd.uniform(6, 9) - i * 1.2
-        sc.ellipsoid(6 + rnd.uniform(-1.5, 1.5), y, 2, w / 2, 1.3, 2.4, mat(colour), clip=lambda px, py, y=y: py >= y - 0.5)
-        y += rnd.uniform(1.8, 2.6)
+    sc.ellipsoid(cx, r * 1.7 + 0.5, 0.5, 1.0, 0.8, 0.6, mat("puff"))
     im, em = sc.render()
-    return P.trim(im, em)
+    im, em = P.trim(im, em)
+    return tufted(im, seed, r * 1.1)
 
 
-def hanging_root(seed, length):
-    """A root coming down the wall from the ceiling line: two or three strands, thinning, with a few hairs."""
-    rnd = random.Random(seed)
-    w = 9
-    im = Image.new("RGBA", (w, length), (0, 0, 0, 0))
-    px = im.load()
-    R = PAL["root"]
-    for s in range(rnd.randint(1, 3)):
-        x = w / 2 + rnd.uniform(-2.5, 2.5)
-        L = int(length * rnd.uniform(0.45, 1.0))
-        for y in range(L):
-            x += rnd.uniform(-0.45, 0.45)
-            xi = int(round(x))
-            if 0 <= xi < w:
-                px[xi, y] = R[1] + (255,)
-                if xi - 1 >= 0 and y < L * 0.6:
-                    px[xi - 1, y] = R[2] + (255,)          # lit side
-                if xi + 1 < w and y < L * 0.35:
-                    px[xi + 1, y] = R[0] + (255,)          # shade side
-            if rnd.random() < 0.08 and 1 <= xi < w - 1:
-                hx = xi + rnd.choice([-1, 1])
-                px[hx, min(L - 1, y + 1)] = R[0] + (255,)
-    return im
-
-
-# ------------------------------------------------------------------ the floor, painted into the room's own shape
-def ramp_pick(ramp, v):
-    k = np.clip(np.round(v * (len(ramp) - 1)), 0, len(ramp) - 1).astype(int)
-    return np.array(ramp, float)[k]
-
-
-def paint_floor(R, seed):
-    """Paths of flagstones, raised beds of loam edged with cobbles, moss in the joints near the beds and walls,
-    roots coming from the back wall into the beds. Returns the bed list (for planting) in world coordinates."""
+# ------------------------------------------------------------------ the room
+def build(room, seed, big=False, R=None, hero_at=(0, -6)):
+    R = R or G.Room(room, seed=seed)
     f = R.floor
     A = np.array(f.im)
     m = (A[..., 3] > 0) & (A[..., :3].sum(-1) > 60)
-    H, W = m.shape
-    rnd = np.random.RandomState(seed)
-    yy, xx = np.mgrid[0:H, 0:W]
-
-    # flagstones: jittered rows of stones, wider than deep (the floor is seen at a slant)
-    pts = []
-    cw, ch = 11.0, 7.0
-    for gy in range(-1, int(H / ch) + 2):
-        off = (gy % 2) * cw / 2
-        for gx in range(-1, int(W / cw) + 2):
-            pts.append((gx * cw + off + rnd.uniform(-4, 4), gy * ch + rnd.uniform(-2.4, 2.4)))
-    pts = np.array(pts)
-    tree = cKDTree(pts * [1.0, 1.5])
-    q = np.c_[xx.ravel() + 0.5, (yy.ravel() + 0.5) * 1.5]
-    dd, ii = tree.query(q, k=2)
-    joint = ((dd[:, 1] - dd[:, 0]) < 1.1).reshape(H, W)
-    worn = ndimage.gaussian_filter(rnd.rand(H, W), 3.0)
-    joint &= worn > np.percentile(worn, 30)               # joints worn away in places, stones run together
-    cell = ii[:, 0].reshape(H, W)
-    tone = rnd.normal(0, 1, len(pts))[cell]
-    mott = ndimage.gaussian_filter(rnd.rand(H, W), 2.2)
-    mott = (mott - mott.mean()) / (mott.std() + 1e-6)
-    # inside each stone, a touch lighter toward its top left edge (worn, catching the light)
-    lit = ndimage.gaussian_filter((~joint).astype(float), 1.0)
-    v = 0.55 + 0.06 * tone + 0.12 * mott
-    v = v + np.where(np.roll(joint, 1, 0), 0.07, 0.0)
-    col = ramp_pick(PAL["stone"], np.clip(v, 0, 1))
-    col[joint] = ramp_pick(PAL["stone"], np.clip(v[joint] - 0.26, 0, 1))
-
-    # the beds: along the back wall and in a front corner, never in the middle third
-    beds = []
-    bed = np.zeros((H, W), bool)
-    # beds are a fixed size (a bed is a bed, the room just holds more of them): a row along the back wall with
-    # path between, and one or two in the front corners
-    plan = []
-    for u in (0.17, 0.83):
-        plan.append((u * W + rnd.uniform(-6, 6), 13 + rnd.uniform(-1, 2), rnd.uniform(22, 28), rnd.uniform(9, 11)))
-    if W > 260:
-        for u in (0.39, 0.61):
-            plan.append((u * W + rnd.uniform(-4, 4), 11 + rnd.uniform(-1, 1), rnd.uniform(14, 18), rnd.uniform(7, 8)))
-    fronts = [0.13, 0.87] if W > 260 else [0.13 if rnd.rand() < 0.5 else 0.87]
-    for u in fronts:
-        plan.append((u * W, H - 16 + rnd.uniform(-2, 1), rnd.uniform(18, 24), rnd.uniform(8, 10)))
-    if W > 260 and H > 120:
-        # big rooms: a round bed in the middle, the path going round it
-        plan.append((W * 0.5 + rnd.uniform(-10, 10), H * 0.55, 26, 12, "centre"))
-    for pl in plan:
-        cx, cy, RX, RY = pl[:4]
-        n = ndimage.gaussian_filter(rnd.rand(H, W), 2.0)
-        n = (n - n.mean()) / (n.std() + 1e-6)
-        e = ((xx + 0.5 - cx) / RX) ** 2 + ((yy + 0.5 - cy) / RY) ** 2 + n * 0.08
-        b = (e < 1) & ndimage.binary_erosion(m, iterations=3)
-        if b.sum() < 60:
-            continue
-        bed |= b
-        beds.append((f.left + cx, f.bottom + H - cy, RX, RY, "centre" if len(pl) > 4 else cy < H * 0.4))
-    bed = ndimage.binary_opening(bed, iterations=1)
-    # loam: clods lit on their top left
-    clod = ndimage.gaussian_filter(rnd.rand(H, W), 0.8)
-    clod = (clod - clod.mean()) / (clod.std() + 1e-6)
-    lit_c = clod - np.roll(np.roll(clod, 1, 0), 1, 1)        # lighter on a clod's top left, darker under it
-    lv = 0.45 + clod * 0.16 + lit_c * 0.1
-    col[bed] = ramp_pick(PAL["loam"], np.clip(lv[bed], 0, 1))
-    # the cobble edge round each bed: a band of stones, the front ones showing a darker face below
-    ring = ndimage.binary_dilation(bed, iterations=2) & ~bed & m
-    seg = (np.floor((xx + yy * 0.6) / 3.2).astype(int) + (yy // 2)) % 2
-    lab, nl = ndimage.label(ring)
-    cob = np.zeros((H, W))
-    for k in range(1, nl + 1):
-        pass
-    d_in = ndimage.distance_transform_edt(~bed)
-    top = ring & (d_in <= 1.5)
-    outer = ring & (d_in > 1.5)
-    face = np.zeros_like(ring)
-    face[1:, :] = ring[:-1, :] & ~ring[1:, :] & ~bed[1:, :] & m[1:, :]
-    cv = np.where(top, 0.78, 0.5) + np.where(seg == 1, 0.1, -0.05) + mott * 0.05
-    col[ring] = ramp_pick(PAL["cobble"], np.clip(cv[ring], 0, 1))
-    # gaps between cobbles
-    gap = ring & (((xx + (yy // 2) * 2) % 4) == 0) & (rnd.rand(H, W) < 0.6)
-    col[gap] = np.array(PAL["cobble"][0], float)
-    col[face] = np.array(PAL["stone"][0], float)
-
-    # moss: in the joints and creeping onto stones, thick near the beds and along the back wall
-    near_bed = ndimage.distance_transform_edt(~ring)
-    from_top = yy.astype(float)
-    grow = np.clip(1 - near_bed / 14.0, 0, 1) * 0.9 + np.clip(1 - from_top / 12.0, 0, 1) * 0.7
-    mn = ndimage.gaussian_filter(rnd.rand(H, W), 1.3)
-    mn = (mn - mn.mean()) / (mn.std() + 1e-6)
-    on = m & ~bed & ~ring & (grow > 0.12) & (((joint & (mn > 0.4 - grow * 1.6)) | (mn > 1.5 - grow * 1.4)))
-    on |= ring & top & (mn > 1.3 - grow)            # a little on the cobbles' tops
-    mg = ndimage.gaussian_filter(mn, 0.8)
-    gy2, gx2 = np.gradient(mg)
-    mv = 0.5 + (-(gx2 * 0.6 + gy2 * 0.9)) * 2.5
-    col[on] = ramp_pick(PAL["moss"], np.clip(mv[on], 0, 1))
-
-    # roots from the back wall, wandering down into the beds
-    for (bx, by, RX, RY, isback) in beds:
-        u0 = bx - f.left
-        if f.bottom + H - by > H * 0.4:          # only beds by the back wall
-            continue
-        for r in range(rnd.randint(2, 3)):
-            x = u0 + rnd.uniform(-RX, RX) * 0.9
-            y = 0.0
-            dx = rnd.uniform(-0.5, 0.5)
-            L = rnd.randint(10, 22)
-            for s in range(L):
-                xi, yi = int(round(x)), int(round(y))
-                if 0 <= xi < W and 0 <= yi < H and m[yi, xi] and not bed[yi, xi]:
-                    col[yi, xi] = PAL["root"][1]
-                    if yi - 1 >= 0 and not bed[yi - 1, xi]:
-                        col[yi - 1, xi] = PAL["root"][2]
-                    if yi + 1 < H and not bed[yi + 1, xi]:
-                        col[yi + 1, xi] = PAL["root"][0]
-                y += 0.7
-                x += dx + rnd.uniform(-0.6, 0.6)
-
-    # a faint dust of spores round the beds
-    dust = m & ~bed & (near_bed < 8) & (rnd.rand(H, W) < 0.025)
-    col[dust] = col[dust] * 0.6 + np.array(PAL["puff"][3]) * 0.4
-
-    out = A.copy()
-    out[..., :3] = np.clip(col, 0, 255).astype(np.uint8)
-    out[..., 3] = np.where(m, 255, 0)
-    f.im = Image.fromarray(out, "RGBA")
+    p = make_plan(m, seed)
+    f.im, taken = paint_floor(m, p)
     R._fpx = f.im.load()
-    return beds
-
-
-def paint_wall(R, seed):
-    """The game's back wall carries the room's shape and its stonework; its colours go onto the wall ramp, then
-    moss grows along its foot and in patches, and roots and bracket fungus come out of it."""
-    W_ = PAL["wall"]
-    stops = [(0.0, W_[1]), (0.1, W_[2]), (0.22, W_[3]), (0.36, W_[4]), (0.55, (100, 98, 82)), (0.8, (116, 112, 94))]
-    R.recolours.append((lambda d: d.kind == "wall", G.remap(G.gradient_map(stops))))
-    n = P.Noise(seed)
-    moss = PAL["moss"]
-
-    def wall_moss(x, y, c):
-        sp = R.wall_span(x) if False else None
-        lum = sum(c) / 3
-        v = n.fbm(x, y * 1.6, 5)
-        foot = max(0.0, 1 - (y - R.fy1) / 9.0)               # thickest at the wall's foot
-        if v + foot * 0.4 > 0.8:
-            k = 3 if lum > 60 else 2 if lum > 45 else 1
-            return moss[k - (1 if v < 0.82 else 0)]
-        return None
-    R.wall_fx.append(wall_moss)
-    rnd = random.Random(seed)
-    # roots and bracket fungus
-    x = R.fx0 + 8
-    i = 0
-    while x < R.fx1 - 6:
-        sp = R.wall_span(x)
-        if sp:
-            L = int((sp[1] - sp[0]) * rnd.uniform(0.35, 0.7))
-            im = hanging_root(seed + i, L)
-            R.add_image(im, x, sp[1] - im.height, kind="object", depth=R.fy1 + 60, name="WallRoot")
-        x += rnd.uniform(26, 48)
-        i += 1
-    for j in range(3):
-        x = rnd.uniform(R.fx0 + 12, R.fx1 - 12)
-        sp = R.wall_span(x)
-        if sp and abs(sp[0] - R.fy1) < 4:
-            im, em = wall_shelf(seed * 3 + j, rnd.choice(["ochre", "mauve"]))
-            R.add_image(im, x, sp[0] + rnd.uniform(1, 5), kind="object", depth=R.fy1 + 59,
-                        name="WallShelf")
-
-
-# ------------------------------------------------------------------ planting
-def plant(R, beds, seed, big=False):
-    """Each bed is planted to one of a few plans, so no two neighbours match: a tall clump with a short one beside
-    it, a patch of puffballs under low caps, or several low clumps. Every bed has glowing caps at one end and the
-    light they give. The middle bed of a big room gets the tallest clump in the room."""
-    rnd = random.Random(seed)
-    colours = ["mauve", "ochre"]
-    plans = ["tall", "puffs", "low"]
-    last = None
-
-    def caps(x, y, colour, size, n):
-        made = cap_cluster(rnd.randint(0, 10 ** 6), colour, big=size, n=n)
-        R.stand(made[0], x, y, made[2], emit=made[1], shadow=made[3], force=True, name="RotCaps")
-
-    def puff(x, y, r):
-        p = puffball(rnd.randint(0, 10 ** 6), r)
-        R.stand(p[0], x, y, p[2], shadow=p[3], force=True, name="Puffball")
-
-    for i, (bx, by, RX, RY, isback) in enumerate(beds):
-        centre = isback == "centre"
-        isback = isback is True
-        plan = "centre" if centre else rnd.choice([q for q in plans if q != last])
-        last = plan
-        colour = colours[i % 2]
-        other = colours[(i + 1) % 2]
-        side = 1 if rnd.random() < 0.5 else -1
-        scale = 1.0 if (isback or centre) else 0.8
-        if plan in ("tall", "centre"):
-            caps(bx + rnd.uniform(-RX, RX) * 0.2, by + RY * 0.25, colour, int((21 if centre else rnd.randint(14, 18)) * scale), 5)
-            caps(bx - side * RX * 0.45, by - RY * 0.1, other, rnd.randint(6, 8), rnd.randint(2, 3))
-            puff(bx + side * RX * 0.2, by - RY * 0.45, rnd.uniform(3.4, 4.2))
-        elif plan == "puffs":
-            caps(bx - side * RX * 0.35, by + RY * 0.3, colour, int(rnd.randint(9, 11) * scale), 3)
-            for k in range(3 if isback else 2):
-                puff(bx + side * RX * (0.05 + 0.25 * k) + rnd.uniform(-2, 2), by + RY * rnd.uniform(-0.4, 0.2),
-                     rnd.uniform(3.0, 4.8))
+    R.recolours.append((lambda d: d.kind == "wall", wall_recolour()))
+    wfn = wall_fn(R.fy1, seed)
+    R.wall_fx.append(lambda x, y, c: (wfn(x, y, c, R.wall_span(x)) if R.wall_span(x) else None))
+    H = m.shape[0]
+    toworld = lambda x, y: (f.left + x, f.bottom + H - y)
+    rnd = random.Random(seed + 77)
+    for (gx, gy, colour) in p.giants:
+        im = giant_cap(rnd.randint(0, 10 ** 6), colour)
+        x, y = toworld(gx, gy)
+        R.stand(im, x, y, (6, 3), shadow=P.shadow(30, 9, alpha=90, colour=(14, 12, 12)), force=True, name="GiantCap")
+    for pl in p.plants:
+        if pl[0] == "caps":
+            _, x, y, colour, size, n = pl
+            im = cap_cluster(rnd.randint(0, 10 ** 6), colour, size, n)
+            X, Y = toworld(x, y)
+            R.stand(im, X, Y, (size * 0.45, 3), shadow=P.shadow(int(size * 1.6), 5, alpha=90, colour=(14, 12, 12)), force=True, name="RotCaps")
+        elif pl[0] == "puff":
+            _, x, y, r = pl
+            im = puffball(rnd.randint(0, 10 ** 6), r)
+            X, Y = toworld(x, y)
+            R.stand(im, X, Y, (r * 0.8, 2), shadow=P.shadow(int(r * 2.2), 4, alpha=90, colour=(14, 12, 12)), force=True, name="Puffball")
         else:
-            for k in range(3 if isback else 2):
-                caps(bx + (k - 1) * RX * 0.5 + rnd.uniform(-3, 3), by + RY * rnd.uniform(-0.2, 0.35),
-                     colours[(i + k) % 2], rnd.randint(7, 10), rnd.randint(2, 4))
-        sides = (side, -side) if centre else (side,)
-        for sd in sides:
-            g = glow_caps(rnd.randint(0, 10 ** 6))
-            gx, gy = bx + sd * RX * 0.62, by + rnd.uniform(-RY * 0.2, RY * 0.2)
-            R.stand(g[0], gx, gy, g[2], emit=g[1], shadow=g[3], force=True, name="GlowCaps")
-            R.lamp(gx, gy + 3, GLOW_LIGHT, 38 if not big else 44, 0.4)
-
-
-def debris(seed):
-    """A few bits on the path: a fallen cap, root ends, a pebble. Flat, dark, small."""
-    rnd = random.Random(seed)
-    im = Image.new("RGBA", (9, 5), (0, 0, 0, 0))
-    px = im.load()
-    kind = rnd.choice(["cap", "root", "pebbles"])
-    if kind == "cap":
-        c = PAL[rnd.choice(["mauve", "ochre"])]
-        for x in range(2, 7):
-            px[x, 2] = c[1] + (255,)
-        for x in range(3, 6):
-            px[x, 1] = c[2] + (255,)
-        px[2, 3], px[6, 3] = c[0] + (255,), c[0] + (255,)
-    elif kind == "root":
-        R_ = PAL["root"]
-        y = 2
-        for x in range(1, 8):
-            px[x, y] = R_[1] + (255,)
-            if rnd.random() < 0.3:
-                y = max(1, min(3, y + rnd.choice([-1, 1])))
-    else:
-        for i in range(rnd.randint(2, 3)):
-            x, y = rnd.randint(1, 6), rnd.randint(1, 3)
-            px[x, y] = PAL["cobble"][2] + (255,)
-            px[x + 1, y] = PAL["cobble"][1] + (255,)
-            if y + 1 < 5:
-                px[x, y + 1] = PAL["stone"][0] + (255,)
-    return im
-
-
-def build(room, seed, hero_at=(0, -6), big=False):
-    R = G.Room(room, seed=seed)
-    beds = paint_floor(R, seed)
-    paint_wall(R, seed)
-    plant(R, beds, seed, big)
-    rnd = random.Random(seed + 99)
-    for i in range(10 if big else 6):
-        for _ in range(30):
-            x, y = rnd.uniform(R.fx0 + 8, R.fx1 - 8), rnd.uniform(R.fy0 + 4, R.fy1 - 8)
-            if R.on_floor(x, y) and R.free((x - 5, y - 2, x + 5, y + 3), R.rects + R.drects):
-                im = debris(seed * 31 + i)
-                R.drects.append((x - 5, y - 2, x + 5, y + 3))
-                R.add_image(im, x, y - 2, kind="decal", name="Debris")
-                break
-    R.floor_fx += [D.edge_shade(R, k=0.5, colour=(10, 10, 12)), D.contact_shade(R, k=0.3)]
-    R.dark = (0.9, 0.9, 0.92)
-    R.auto_lamps = None
+            _, x, y = pl
+            im, em = glow_caps(rnd.randint(0, 10 ** 6))
+            im, em = P.trim(im, em)
+            X, Y = toworld(x, y)
+            R.stand(im, X, Y, (4, 2), emit=em, shadow=P.shadow(14, 4, alpha=80, colour=(14, 12, 12)), force=True, name="GlowCaps")
+            R.light(X, Y + 4, GLOW_LIGHT, strength=0.55, size=0.9)
     if hero_at:
         R.actor(G.hero(), hero_at[0], hero_at[1], "hero")
-        R.lamp(hero_at[0], hero_at[1] + 8, (255, 230, 190), 30, 0.35)
-    return R
+    return R, p
 
 
 def build_big(room, seed):
-    """The big copy of a room (ChaosRooms' growth, via tools/chaos/room_stretch.py), dressed the same way."""
     sys.path.insert(0, os.path.join(HERE, "..", "chaos"))
     import rot_preview as RP
     R = RP.big_room(room, seed)
     if R is None:
-        return None
-    R.recolours = [r for r in R.recolours]
-    beds = paint_floor(R, seed)
-    paint_wall(R, seed)
-    plant(R, beds, seed, big=True)
-    R.floor_fx += [D.edge_shade(R, k=0.5, colour=(10, 10, 12)), D.contact_shade(R, k=0.3)]
-    R.dark = (0.9, 0.9, 0.92)
-    R.auto_lamps = None
-    R.actor(G.hero(), 0, -6, "hero")
-    R.lamp(0, 2, (255, 230, 190), 30, 0.35)
-    return R
+        return None, None
+    return build(room, seed, big=True, R=R)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, seed in (("RoomLarge1", 41), ("RoomLarge2", 42)):
-        R = build_big(name, seed)
-        if R:
-            R.render(scale=3).save(os.path.join(OUT, name + "_big.png"))
-            print(name, "big")
-    for name, seed in (("RoomLarge1", 31), ("RoomCavesLarge1", 32), ("RoomMed1", 33)):
-        R = build(name, seed)
-        R.render(scale=3).save(os.path.join(OUT, name + ".png"))
-        print(name)
+    which = sys.argv[1:] or ["RoomLarge1:big", "RoomLarge2:big", "RoomLarge1", "RoomCavesLarge1", "RoomMed1"]
+    for i, w in enumerate(which):
+        name, _, kind = w.partition(":")
+        R, p = (build_big(name, 40 + i) if kind == "big" else build(name, 30 + i))
+        if R is None:
+            continue
+        R.render(scale=3).save(os.path.join(OUT, name + ("_big" if kind else "") + ".png"))
+        print(name, kind)
 
 
 if __name__ == "__main__":

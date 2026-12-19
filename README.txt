@@ -1,4 +1,4 @@
-CRAWL: FURTHER 1.5.0
+CRAWL: FURTHER 1.5.1
 ====================
 
 Crawl: Further (formerly "Crawl Mod") is a big content mod for Crawl. Nine new gods with 189 monsters between
@@ -9,21 +9,21 @@ violet gem on its picture (portraits, shop pictures, vault cells and the evoluti
 Every mod monster, item, weapon, object, god, origin and ghost form has a vault entry, and everything has its
 own drawn art.
 
-Launch Crawl normally. The top-left banner shows "Crawl: Further 1.5.0" and "self-test OK" when everything
+Launch Crawl normally. The top-left banner shows "Crawl: Further 1.5.1" and "self-test OK" when everything
 loaded. If anything failed, BepInEx\plugins\CrawlFurther\CrawlMod_selftest.txt lists what and why.
 The mod is two DLLs in BepInEx\plugins\CrawlFurther: CrawlFurther.Core.dll (the library) and CrawlFurther.dll.
 Delete an old BepInEx\plugins\CrawlMod folder when you update. The config files keep their old names, so
 updating from any earlier version keeps your settings and saves. New settings files start with CrawlFurther.
 The mod's two bosses are switched off in this version (see BOSSES).
 
-NEW IN 1.5.0
+NEW IN 1.5.1
 ------------
   The chaos update. Everything since 1.4.6.
   - The end of a run offers three choices, won or lost: Continue, Continue in chaos, or End run. Continue
     plays on as before with two more tries at the boss, Continue in chaos turns the rest of the game into a
     chaos game, and End run ends it. Running out of boss tries now asks too, even if no one has won yet.
   - Chaos grows: start it from Chaos on the main menu, or pick Continue in chaos when a run ends.
-  - A chaos game gives every hero a head start: level 4 and 160 gold, with the Vitality those levels bring
+  - A chaos game gives every hero a head start: level 4 and 100 gold, with the Vitality those levels bring
     and a point more of Vitality, Strength and Agility. No hero starts a chaos game with a stat below
     normal: a god's or origin's lowered stats are raised back, and what they add is kept.
   - Before the first floor, every player picks each starting monster's tier 2 form on the evolve screen.
@@ -32,7 +32,18 @@ NEW IN 1.5.0
     floor carries on past it to the stairs as usual.
   - Chaos floors are built mostly from big rooms: wider, deeper copies of the game's own rooms, grown out of
     their own floor and walls, with more enemies and props to fill them. Every room still fits on one screen.
-  - The hero levels faster in chaos, monster players earn wrath faster, and gold comes in a little quicker.
+  - Chaos keeps a normal game's pace once the head start is spent. Big rooms hold more monsters, so XP, wrath
+    and gold are trimmed to pay out about what a normal floor does, and monsters evolve no sooner than usual.
+  - Rot Gardens, the first chaos floor of its own: now and then a stretch of chaos floors is an old
+    underground garden gone to fungus. Paved paths cross each room between cobble-edged beds of caps and
+    puffballs, lit by glowing clumps, with giant caps against moss-hung walls. Puffballs burst at a hit from
+    anyone into spores that daze the hero, and spore drifts float across a room while a fight is on.
+    ChaosBiomes under [Game] turns it off.
+  - Monsters the combos made too strong were toned down: a few of Kaurn's, Ossivar's, Sylvene's, Vhorrul's
+    and Bel'Mora's. Twelve vault challenge goals went up a level for monsters that got stronger with their
+    combos.
+  - Ossivar is back. Since 1.3.3 a fault while his crow wall was built kept the god and his
+    monsters out of the game.
   - Test mode (F2) has a Chaos page: turn chaos on, pick how many big rooms a floor gets, and reload the
     floor built around any big room to look at it.
 
@@ -460,15 +471,21 @@ CHAOS
   their own floor and walls, with more enemies and props. Each still fits on one screen; a room that can't
   grow cleanly keeps its own size. ChaosBigRooms under [Game] turns them off.
   Head start: a chaos game started from the menu begins where a normal game stands once its monsters reach
-  tier 2. Every hero starts at level 4 (with the Vitality those levels bring), 160 gold and a point more
+  tier 2. Every hero starts at level 4 (with the Vitality those levels bring), 100 gold and a point more
   of Vitality, Strength and Agility. A stat a god or origin lowers starts at its normal value instead,
   in a game continued in chaos too. Before the first floor every player picks each starting monster's
   tier 2 form on the evolve screen, for free. A line left alone evolves at random. On the first floor the
   shop opens off the first room past the start room, and that room has no monster statues, pentagrams
   or door locks. If no door there fits the shop, it goes on the room after, and failing that wherever
   the game would put it.
-  Pace: the hero levels faster, wrath comes faster and gold a little quicker. A game continued in chaos
-  picks up the faster pace from then on.
+  Pace: once the head start is spent, chaos keeps a normal game's pace. Big rooms hold more monsters, so
+  XP, wrath and gold are trimmed to pay out about what a normal floor does. A game continued in chaos
+  changes pace the same way from then on.
+  Rot Gardens: now and then a stretch of chaos floors is an old underground garden gone to fungus, built
+  on the Caves' rooms. Each room is laid out as a garden: paved paths, soil and moss, raised beds of caps
+  and puffballs lit by glowing clumps, giant caps against the back wall. Puffballs burst at a hit into a
+  spore cloud that dazes the hero, and while a fight is on, spore drifts float across the room. Turn it
+  off with ChaosBiomes under [Game].
   Turn chaos off with Chaos under [Game] in com.firefightermate.crawlfurther.cfg.
 
 TEST MODE
